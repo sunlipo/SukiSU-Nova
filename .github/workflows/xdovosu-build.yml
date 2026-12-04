@@ -89,6 +89,27 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk --locked
 
+      - name: Build ksuinit assets
+        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/29.0.14206865
+        run: |
+          set -eux
+          build_one() {
+            triple="$1"; level="$2"; builtins="$3"; outdir="$4"
+            source .github/scripts/setup-rust-build.sh "$triple" "$level"
+            BUILTINS="$($CLANG_PATH --print-resource-dir)/lib/linux/libclang_rt.builtins-${builtins}-android.a"
+            test -f "$BUILTINS"
+            RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wno-unused-command-line-argument -C link-arg=$BUILTINS" \
+              cargo build --package ksuinit --target="$triple" --release
+            cp "target/$triple/release/ksuinit" "userspace/ksud/bin/$outdir/ksuinit"
+            chmod +x "userspace/ksud/bin/$outdir/ksuinit"
+          }
+          build_one aarch64-linux-android 26 aarch64 aarch64
+          build_one armv7-linux-androideabi 26 arm arm
+          build_one x86_64-linux-android 26 x86_64 x86_64
+          ls -l userspace/ksud/bin/*/ksuinit
+
       - name: Build ksud
         run: |
           set -eux
