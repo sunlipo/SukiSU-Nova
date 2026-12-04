@@ -582,37 +582,71 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val leihhenUrl =
+        "https://estplcb.m.chenzhongtech.com/fw/user/3xig7abimqjednu?cc=share_wxms&kpf=ANDROID_PHONE&fid=3376714443&shareMode=app&shareMethod=picture&appType=21&kpn=KUAISHOU&subBiz=QR_CODE_PROFILE&shareId=19182934406574&shareToken=YgDmQS2R2&shareObjectId=3376714443"
 
     AppCard(
         modifier = modifier,
         colors = backgroundAwareCardColors(),
     ) {
+        Text(
+            text = stringResource(R.string.home_authors_title),
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+            fontWeight = FontWeight.Medium,
+            color = colorScheme.onSurfaceVariantSummary,
+        )
         ArrowPreference(
-            title = stringResource(R.string.home_support_title),
-            summary = stringResource(R.string.home_support_content),
+            title = stringResource(R.string.home_author_leihen),
+            summary = stringResource(R.string.home_author_open_profile),
             startAction = {
                 Icon(
                     imageVector = Icons.Filled.VolunteerActivism,
-                    contentDescription = stringResource(R.string.home_support_title),
+                    contentDescription = null,
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
                 )
             },
-            onClick = { onOpenUrl("https://opencollective.com/SukiSU-Ultra") },
+            onClick = { onOpenUrl(leihhenUrl) },
         )
         ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
-            summary = stringResource(R.string.home_click_to_learn_kernelsu),
+            title = stringResource(R.string.home_author_gundao),
+            summary = "",
             startAction = {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = stringResource(R.string.home_learn_kernelsu),
+                    imageVector = Icons.Filled.VolunteerActivism,
+                    contentDescription = null,
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
                 )
             },
-            onClick = { onOpenUrl(learnMoreUrl) },
+            onClick = {},
+        )
+        ArrowPreference(
+            title = stringResource(R.string.home_author_tuoxie),
+            summary = "",
+            startAction = {
+                Icon(
+                    imageVector = Icons.Filled.VolunteerActivism,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp),
+                    tint = colorScheme.onBackground,
+                )
+            },
+            onClick = {},
+        )
+        ArrowPreference(
+            title = stringResource(R.string.home_author_xinsui),
+            summary = "",
+            startAction = {
+                Icon(
+                    imageVector = Icons.Filled.VolunteerActivism,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp),
+                    tint = colorScheme.onBackground,
+                )
+            },
+            onClick = {},
         )
     }
 }

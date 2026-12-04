@@ -602,30 +602,54 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val leihhenUrl =
+        "https://estplcb.m.chenzhongtech.com/fw/user/3xig7abimqjednu?cc=share_wxms&kpf=ANDROID_PHONE&fid=3376714443&shareMode=app&shareMethod=picture&appType=21&kpn=KUAISHOU&subBiz=QR_CODE_PROFILE&shareId=19182934406574&shareToken=YgDmQS2R2&shareObjectId=3376714443"
 
-    SegmentedColumn(modifier = modifier.fillMaxWidth()) {
-        item {
-            SegmentedListItem(
-                onClick = { onOpenUrl("https://patreon.com/weishu") },
-                headlineContent = { Text(stringResource(R.string.home_support_title)) },
-                supportingContent = { Text(stringResource(R.string.home_support_content)) },
-                leadingContent = {
-                    IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
-        }
-        item {
-            SegmentedListItem(
-                onClick = { onOpenUrl(learnMoreUrl) },
-                headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
-                supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
-                leadingContent = {
-                    IconTile(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.home_authors_title),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+            fontWeight = FontWeight.Medium,
+        )
+        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+            item {
+                SegmentedListItem(
+                    onClick = { onOpenUrl(leihhenUrl) },
+                    headlineContent = { Text(stringResource(R.string.home_author_leihen)) },
+                    supportingContent = { Text(stringResource(R.string.home_author_open_profile)) },
+                    leadingContent = {
+                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_leihen))
+                    },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                )
+            }
+            item {
+                SegmentedListItem(
+                    onClick = {},
+                    headlineContent = { Text(stringResource(R.string.home_author_gundao)) },
+                    leadingContent = {
+                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_gundao))
+                    },
+                )
+            }
+            item {
+                SegmentedListItem(
+                    onClick = {},
+                    headlineContent = { Text(stringResource(R.string.home_author_tuoxie)) },
+                    leadingContent = {
+                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_tuoxie))
+                    },
+                )
+            }
+            item {
+                SegmentedListItem(
+                    onClick = {},
+                    headlineContent = { Text(stringResource(R.string.home_author_xinsui)) },
+                    leadingContent = {
+                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_xinsui))
+                    },
+                )
+            }
         }
     }
 }

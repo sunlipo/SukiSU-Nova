@@ -102,7 +102,7 @@ data class HomeUiState(
         get() = when {
             ksuVersion == null -> ""
             !kernelVersion.isGKI() -> "Built-in"
-            lkmMode == true -> "LKM"
+            lkmMode == true -> "xdovonb"
             lkmMode == false -> "Built-in"
             else -> ""
         }

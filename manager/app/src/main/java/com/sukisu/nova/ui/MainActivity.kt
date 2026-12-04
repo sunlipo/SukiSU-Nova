@@ -183,6 +183,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (!com.sukisu.nova.license.CardLicense.isActivated(this)) {
+            startActivity(android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java))
+            finish()
+            return
+        }
         if (ThemeTrialManager.isActive(this)) {
             ViewModelProvider(this)[SettingsViewModel::class.java]
                 .restoreThemeTrial(this, taskId)
@@ -473,6 +478,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize()
                     ) {
                         val hasCustomBackground = uiState.customBackgroundUri.isNotEmpty()
+                        val hasVideoBackground = uiState.customBackgroundUri.isEmpty()
                         val backgroundBlurRadius = (
                             ImageStorage.BACKGROUND_BLUR_MAX_RADIUS_DP * uiState.customBackgroundBlurPercent / 100f
                         ).dp
@@ -527,16 +533,18 @@ class MainActivity : ComponentActivity() {
                                             .background(scrimColor)
                                     )
                                 }
+                            } else {
+                                com.sukisu.nova.ui.component.VideoBackground(Modifier.fillMaxSize())
                             }
                         }
 
                         when (uiMode) {
                             UiMode.Material -> androidx.compose.material3.Scaffold(
-                                containerColor = if (hasCustomBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+                                containerColor = if (hasCustomBackground || hasVideoBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
                             ) { navDisplay() }
 
                             UiMode.Miuix -> Scaffold(
-                                containerColor = if (hasCustomBackground) Color.Transparent else MiuixTheme.colorScheme.surface
+                                containerColor = if (hasCustomBackground || hasVideoBackground) Color.Transparent else MiuixTheme.colorScheme.surface
                             ) { navDisplay() }
                         }
 
