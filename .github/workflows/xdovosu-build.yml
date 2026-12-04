@@ -46,13 +46,13 @@ jobs:
           export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/29.0.14206865"
           cargo ndk --platform 26 \
             -t arm64-v8a -t armeabi-v7a -t x86_64 \
-            -o manager/app/src/main/jniLibs \
             build --release --manifest-path userspace/ksud/Cargo.toml
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            if [ -f "manager/app/src/main/jniLibs/$abi/ksud" ]; then
-              mv -f "manager/app/src/main/jniLibs/$abi/ksud" "manager/app/src/main/jniLibs/$abi/libksud.so"
-            fi
-          done
+          mkdir -p manager/app/src/main/jniLibs/arm64-v8a \
+                   manager/app/src/main/jniLibs/armeabi-v7a \
+                   manager/app/src/main/jniLibs/x86_64
+          cp target/aarch64-linux-android/release/ksud manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+          cp target/armv7-linux-androideabi/release/ksud manager/app/src/main/jniLibs/armeabi-v7a/libksud.so
+          cp target/x86_64-linux-android/release/ksud manager/app/src/main/jniLibs/x86_64/libksud.so
 
       - name: Prepare signing keystore
         env:
