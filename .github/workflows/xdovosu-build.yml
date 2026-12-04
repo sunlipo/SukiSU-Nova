@@ -44,7 +44,7 @@ jobs:
           set -eux
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/29.0.14206865"
-          cargo ndk -p 26 \
+          cargo ndk --platform 26 \
             -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o manager/app/src/main/jniLibs \
             build --release --manifest-path userspace/ksud/Cargo.toml
