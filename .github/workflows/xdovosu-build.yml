@@ -1,9 +1,5 @@
 name: Build xdovosu manager
 
-# Standalone GitHub-hosted build. The repository's original CI targets a
-# self-hosted Forgejo runner (/ci mounts), so it cannot run on github.com.
-# This workflow builds ksud (Rust, Android targets) and the manager APK, then
-# signs it with the xdovosu keystore supplied through repository secrets.
 on:
   workflow_dispatch:
   push:
@@ -16,6 +12,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -25,15 +24,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK / NDK packages
         run: |
           set -eux
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" \
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n1)
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0" \
             "ndk;29.0.14206865" "cmake;3.22.1"
-          yes | sdkmanager --licenses || true
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Set up Rust and Android targets
         run: |
@@ -42,10 +40,9 @@ jobs:
           cargo install cargo-ndk --locked
 
       - name: Build ksud
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.14206865
         run: |
           set -eux
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           cargo ndk \
             -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o manager/app/src/main/jniLibs \
@@ -84,6 +81,7 @@ jobs:
         run: |
           set -eux
           chmod +x gradlew
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           ./gradlew :app:assembleRelease \
             -PKSU_NAME=xdovosu \
             -PKSU_PACKAGE_NAME=me.xdovosu.love \
