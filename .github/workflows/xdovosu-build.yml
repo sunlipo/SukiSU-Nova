@@ -10,7 +10,44 @@ on:
       - '.github/workflows/xdovosu-build.yml'
 
 jobs:
+  lkm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kmi:
+          - android12-5.10
+          - android13-5.10
+          - android13-5.15
+          - android14-5.15
+          - android14-6.1
+          - android15-6.6
+          - android16-6.12
+          - android17-6.18
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build kernelsu.ko (${{ matrix.kmi }})
+        run: |
+          set -eux
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            "ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828" \
+            bash -c "cd kernel \
+              && make CONFIG_KSU=m CONFIG_KPM=y CC=clang KSU_VERSION=10000 \
+              && mkdir -p /work/out \
+              && cp kernelsu.ko /work/out/${{ matrix.kmi }}_kernelsu.ko \
+              && llvm-strip -d /work/out/${{ matrix.kmi }}_kernelsu.ko \
+              && ls -l /work/out/${{ matrix.kmi }}_kernelsu.ko"
+
+      - name: Upload kernelsu.ko
+        uses: actions/upload-artifact@v4
+        with:
+          name: lkm-${{ matrix.kmi }}
+          path: out/${{ matrix.kmi }}_kernelsu.ko
+
   build:
+    needs: lkm
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -32,6 +69,19 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;29.0.14206865" "cmake;3.22.1"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Download LKM assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: lkm-*
+          path: lkm-out
+          merge-multiple: true
+
+      - name: Embed LKM into ksud assets
+        run: |
+          set -eux
+          cp lkm-out/*_kernelsu.ko userspace/ksud/bin/aarch64/
+          ls -l userspace/ksud/bin/aarch64/*.ko
 
       - name: Set up Rust and Android targets
         run: |
