@@ -12,14 +12,14 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Client for the existing xdovo card-key service at [BASE_URL].
+ * Client for the standalone xdovo card-key service at [BASE_URL].
  *
- * Protocol (matches the server already running at :19080):
+ * Protocol (matches the server already running at :19081):
  *   POST /api/activate {card, device}          -> {ok, token, expiresAt, remainingSec, plan, error}
  *   POST /api/verify   {card, device, token}   -> {ok, expiresAt, remainingSec, error}
  */
 object CardLicense {
-    private const val BASE_URL = "http://38.76.164.225:19080"
+    private const val BASE_URL = "http://38.76.164.225:19081"
     private const val PREFS = "xdovosu_license"
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
