@@ -349,18 +349,18 @@ fun SettingPagerMiuix(
                                 }
                             )
                             ArrowPreference(
-                                title = stringResource(R.string.home_install_builtin_title),
-                                summary = stringResource(R.string.home_install_builtin_summary),
+                                title = stringResource(R.string.hide_panel_title),
+                                summary = stringResource(R.string.hide_panel_summary),
                                 startAction = {
                                     Icon(
                                         Icons.Rounded.VerifiedUser,
                                         modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = stringResource(R.string.home_install_builtin_title),
+                                        contentDescription = stringResource(R.string.hide_panel_title),
                                         tint = colorScheme.onBackground
                                     )
                                 },
                                 onClick = {
-                                    actions.onInstallBuiltinHideModule()
+                                    actions.onOpenHidePanel()
                                 }
                             )
                         }

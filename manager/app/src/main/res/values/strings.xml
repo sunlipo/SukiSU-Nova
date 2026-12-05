@@ -161,6 +161,8 @@
     <string name="home_install_builtin_title">Install built-in module</string>
     <string name="home_install_builtin_summary">xdovosu manager hide · one-tap install</string>
     <string name="home_install_builtin_desc">Installs the bundled "xdovosu manager hide" module. A reboot is required for it to take effect; uninstall it from the Modules page.</string>
+    <string name="hide_panel_title">Manager hide</string>
+    <string name="hide_panel_summary">Built-in · custom dial code to unhide</string>
     <string name="builtin_module_install_success">Built-in module installed, reboot to take effect</string>
     <string name="builtin_module_install_failed">Failed to install built-in module</string>
     <string name="about_contributors">Main contributors</string>

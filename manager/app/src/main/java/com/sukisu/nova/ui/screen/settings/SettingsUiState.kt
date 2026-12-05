@@ -259,5 +259,5 @@ data class SettingsScreenActions(
     val onOpenSusfsConfig: () -> Unit,
     val onOpenExtensions: () -> Unit,
     val onOpenBuiltinZygisk: () -> Unit,
-    val onInstallBuiltinHideModule: () -> Unit = {},
+    val onOpenHidePanel: () -> Unit = {},
 )

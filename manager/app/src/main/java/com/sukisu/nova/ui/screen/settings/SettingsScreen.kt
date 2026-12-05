@@ -100,30 +100,10 @@ fun SettingPager(
         onOpenSusfsConfig = { navigator.push(Route.SuSFS()) },
         onOpenExtensions = { navigator.push(Route.Extensions) },
         onOpenBuiltinZygisk = { navigator.push(Route.BuiltinZygisk) },
-        onInstallBuiltinHideModule = {
-            scope.launch {
-                loadingDialog.showLoading()
-                val installed = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val zip = java.io.File(context.cacheDir, "xdovosu-hide-module.zip")
-                        context.assets.open("builtin/xdovosu-hide-module.zip").use { input ->
-                            zip.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        flashModule(
-                            android.net.Uri.fromFile(zip),
-                            onStdout = {},
-                            onStderr = {},
-                        ).code == 0
-                    }.getOrDefault(false)
-                }
-                loadingDialog.hide()
-                Toast.makeText(
-                    context,
-                    if (installed) R.string.builtin_module_install_success
-                    else R.string.builtin_module_install_failed,
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+        onOpenHidePanel = {
+            context.startActivity(
+                android.content.Intent(context, com.sukisu.nova.hide.HideActivity::class.java)
+            )
         },
     )
 

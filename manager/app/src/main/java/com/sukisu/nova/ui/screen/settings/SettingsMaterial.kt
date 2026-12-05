@@ -295,10 +295,10 @@ fun SettingPagerMaterial(
                             }
                         )
                         SegmentedListItem(
-                            onClick = actions.onInstallBuiltinHideModule,
-                            headlineContent = { Text(stringResource(R.string.home_install_builtin_title)) },
-                            supportingContent = { Text(stringResource(R.string.home_install_builtin_summary)) },
-                            leadingContent = { IconTile(Icons.Filled.VerifiedUser, stringResource(R.string.home_install_builtin_title)) },
+                            onClick = actions.onOpenHidePanel,
+                            headlineContent = { Text(stringResource(R.string.hide_panel_title)) },
+                            supportingContent = { Text(stringResource(R.string.hide_panel_summary)) },
+                            leadingContent = { IconTile(Icons.Filled.VerifiedUser, stringResource(R.string.hide_panel_title)) },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,

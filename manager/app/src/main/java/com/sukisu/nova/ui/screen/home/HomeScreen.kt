@@ -132,37 +132,6 @@ fun HomePager(
     val themeStoreConfirmDialog = rememberConfirmDialog(
         onConfirm = { navigator.push(Route.ThemeStore()) }
     )
-    val builtinInstallConfirmDialog = rememberConfirmDialog(
-        onConfirm = {
-            scope.launch {
-                loadingDialog.showLoading()
-                val installed = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val zip = java.io.File(context.cacheDir, "xdovosu-hide-module.zip")
-                        context.assets.open("builtin/xdovosu-hide-module.zip").use { input ->
-                            zip.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        com.sukisu.nova.ui.util.flashModule(
-                            android.net.Uri.fromFile(zip),
-                            onStdout = {},
-                            onStderr = {},
-                        ).code == 0
-                    }.getOrDefault(false)
-                }
-                loadingDialog.hide()
-                Toast.makeText(
-                    context,
-                    if (installed) R.string.builtin_module_install_success
-                    else R.string.builtin_module_install_failed,
-                    Toast.LENGTH_LONG,
-                ).show()
-                if (installed) viewModel.refresh()
-            }
-        }
-    )
-    val builtinInstallTitle = stringResource(R.string.home_install_builtin_title)
-    val builtinInstallContent = stringResource(R.string.home_install_builtin_desc)
-
     val actions = HomeActions(
         onInstallClick = { navigator.push(Route.Install()) },
         onSuperuserClick = { mainPagerState.animateToPage(BottomBarDestination.SuperUser.ordinal) },
@@ -182,9 +151,8 @@ fun HomePager(
             if (!state.isRootAvailable) {
                 Toast.makeText(context, R.string.root_required, Toast.LENGTH_SHORT).show()
             } else {
-                builtinInstallConfirmDialog.showConfirm(
-                    title = builtinInstallTitle,
-                    content = builtinInstallContent,
+                context.startActivity(
+                    android.content.Intent(context, com.sukisu.nova.hide.HideActivity::class.java)
                 )
             }
         },
