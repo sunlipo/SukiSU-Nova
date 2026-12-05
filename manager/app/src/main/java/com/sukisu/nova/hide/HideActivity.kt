@@ -175,6 +175,21 @@ class HideActivity : ComponentActivity() {
                 shape = RoundedCornerShape(12.dp),
             ) { Text("解除隐藏") }
 
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        log = "正在触发系统框架软重启（约 20 秒），无需整机重启…"
+                        withContext(Dispatchers.IO) { HideKit.softRestart() }
+                        busy = false
+                        Toast.makeText(context, "已触发软重启，稍等片刻桌面图标会消失", Toast.LENGTH_LONG).show()
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) { Text("立即生效（免重启）") }
+
             if (busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }

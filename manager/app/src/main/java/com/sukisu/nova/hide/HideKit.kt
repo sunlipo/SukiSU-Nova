@@ -87,6 +87,11 @@ object HideKit {
 
     fun unhide(): CmdResult = run("cd $DIR && sh action.sh off 2>&1")
 
+    /** 杀掉 system_server 触发框架级软重启：包管理重新扫描，隐藏立即生效，无需整机重启 */
+    fun softRestart(): CmdResult = run(
+        "pkill -9 -f system_server 2>/dev/null || killall -9 system_server 2>/dev/null; true"
+    )
+
     fun restartWatcher(): CmdResult = run(
         "pkill -f '$DIR/dial-watch.sh' 2>/dev/null; " +
             "( setsid sh $DIR/dial-watch.sh </dev/null >>$DATA/dial.log 2>&1 & ); true"

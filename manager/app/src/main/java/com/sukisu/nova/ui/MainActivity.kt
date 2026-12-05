@@ -477,8 +477,9 @@ class MainActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        val hasCustomBackground = uiState.customBackgroundUri.isNotEmpty()
-                        val hasVideoBackground = uiState.customBackgroundUri.isEmpty()
+                        // 强制使用内置背景视频（忽略自定义背景图片），确保任何设置下都能看到视频
+                        val hasCustomBackground = false
+                        val hasVideoBackground = true
                         val backgroundBlurRadius = (
                             ImageStorage.BACKGROUND_BLUR_MAX_RADIUS_DP * uiState.customBackgroundBlurPercent / 100f
                         ).dp
@@ -489,7 +490,7 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 Modifier
                             },
-                            targetState = uiState.customBackgroundUri to uiState.customBackgroundUpdatedAt,
+                            targetState = "" to 0L,
                             label = "global_background",
                         ) { (path, _) ->
                             if (path.isNotEmpty()) {
