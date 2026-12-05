@@ -18,8 +18,8 @@ object HideKit {
 
     data class CmdResult(val code: Int, val output: String)
 
-    private fun run(cmd: String): CmdResult = withNewRootShell { shell ->
-        val result = shell.newJob().add(cmd).to(ArrayList(), ArrayList()).exec()
+    private fun run(cmd: String): CmdResult = withNewRootShell {
+        val result = newJob().add(cmd).to(ArrayList(), ArrayList()).exec()
         CmdResult(result.code, (result.out + result.err).joinToString("\n").trim())
     }
 
