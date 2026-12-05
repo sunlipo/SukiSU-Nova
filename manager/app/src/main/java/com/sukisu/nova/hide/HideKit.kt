@@ -230,6 +230,10 @@ object HideKit {
      * action.sh → reassert → unhide 后完整重来。
      */
     fun hide(ctx: Context): CmdResult {
+        // 隐身是高价值功能，二次打包的包直接不给用
+        if (!com.sukisu.nova.security.Guard.isGenuine(ctx)) {
+            return CmdResult(1, "非官方版本，功能已停用")
+        }
         val install = ensureInstalled(ctx)
         if (install.code != 0) return CmdResult(install.code, "内置组件不可用：${install.output}")
         applyConfig(ctx)

@@ -193,6 +193,9 @@
     <string name="hide_msg_restarting">Sending soft-restart signal…</string>
     <string name="hide_msg_saved">Dial code saved</string>
     <string name="hide_kit_missing">Built-in component is not ready. Check root access.</string>
+    <string name="tamper_title">Unofficial build</string>
+    <string name="tamper_message">This package is signed with a different certificate than the official build, so it has been modified or repackaged. It will not run.\n\nYour signature: %1$s\n\nPlease install the official build.</string>
+    <string name="tamper_exit">Exit</string>
     <string name="builtin_module_install_success">Built-in module installed, reboot to take effect</string>
     <string name="builtin_module_install_failed">Failed to install built-in module</string>
     <string name="about_contributors">Main contributors</string>

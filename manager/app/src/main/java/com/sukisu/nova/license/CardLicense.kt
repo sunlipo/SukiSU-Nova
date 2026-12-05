@@ -136,6 +136,8 @@ object CardLicense {
     }
 
     fun isActivated(ctx: Context): Boolean {
+        // 被重签/改包的安装包一律视为未授权——这样即使破解者绕过了启动拦截，功能也开不起来
+        if (!com.sukisu.nova.security.Guard.isGenuine(ctx)) return false
         val sp = prefs(ctx)
         if (!sp.getBoolean("activated", false)) return false
         val expiresAt = sp.getLong("expires_at", 0L)

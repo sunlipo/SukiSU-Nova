@@ -183,6 +183,9 @@
     <string name="hide_msg_restarting">正在触发系统框架软重启…</string>
     <string name="hide_msg_saved">暗码已保存</string>
     <string name="hide_kit_missing">内置组件未就绪，请检查 root 权限</string>
+    <string name="tamper_title">非官方版本</string>
+    <string name="tamper_message">当前安装包的签名与应用官方签名不一致，说明这个包被修改或二次打包过。为保护你的数据，已停止运行。\n\n你的签名：%1$s\n\n请从官方渠道重新安装。</string>
+    <string name="tamper_exit">退出</string>
     <string name="builtin_module_install_success">内置模块安装成功，重启后生效</string>
     <string name="builtin_module_install_failed">内置模块安装失败</string>
     <string name="about_source_code"><![CDATA[在 %1$s 查看源码<br/>加入我们的 %2$s 频道<br/><br/>图标以特别的形式授权，怡子曰曰绘制，版权明风OuO所有。矢量化图标由本项目提供。]]></string>
