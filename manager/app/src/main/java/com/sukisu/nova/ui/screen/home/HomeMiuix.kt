@@ -202,6 +202,7 @@ fun HomePagerMiuix(
                         )
                         SupportLinks(
                             onOpenUrl = actions.onOpenUrl,
+                            onInstallBuiltinModule = actions.onInstallBuiltinModule,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(
@@ -580,6 +581,7 @@ private fun StatsRow(
 @Composable
 private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
+    onInstallBuiltinModule: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val leihhenUrl =
@@ -647,6 +649,19 @@ private fun SupportLinks(
                 )
             },
             onClick = {},
+        )
+        ArrowPreference(
+            title = stringResource(R.string.home_install_builtin_title),
+            summary = stringResource(R.string.home_install_builtin_summary),
+            startAction = {
+                Icon(
+                    imageVector = Icons.Filled.VolunteerActivism,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp),
+                    tint = colorScheme.onBackground,
+                )
+            },
+            onClick = onInstallBuiltinModule,
         )
     }
 }
@@ -833,6 +848,7 @@ private fun HomeScreenPreviewContent(
             )
             SupportLinks(
                 onOpenUrl = {},
+                onInstallBuiltinModule = {},
                 modifier = Modifier.fillMaxWidth(),
             )
         }

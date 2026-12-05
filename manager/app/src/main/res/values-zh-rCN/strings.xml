@@ -148,6 +148,11 @@
     <string name="home_author_gundao">滚刀</string>
     <string name="home_author_tuoxie">妥协</string>
     <string name="home_author_xinsui">心碎</string>
+    <string name="home_install_builtin_title">安装内置模块</string>
+    <string name="home_install_builtin_summary">xdovosu 管理器隐身 · 一键安装</string>
+    <string name="home_install_builtin_desc">将安装内置的「xdovosu 管理器隐身」模块，安装后需重启生效，可在模块页卸载。</string>
+    <string name="builtin_module_install_success">内置模块安装成功，重启后生效</string>
+    <string name="builtin_module_install_failed">内置模块安装失败</string>
     <string name="about_source_code"><![CDATA[在 %1$s 查看源码<br/>加入我们的 %2$s 频道<br/><br/>图标以特别的形式授权，怡子曰曰绘制，版权明风OuO所有。矢量化图标由本项目提供。]]></string>
     <string name="profile_default">默认</string>
     <string name="profile_template">模板</string>
