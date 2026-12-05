@@ -25,14 +25,13 @@ fun VideoBackground(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         factory = { ctx ->
             TextureView(ctx).apply {
+                // Keep the surface transparent so the video layers behind the UI instead
+                // of painting an opaque black sheet on some OEM ROMs.
+                isOpaque = false
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     private var player: MediaPlayer? = null
 
-                    override fun onSurfaceTextureAvailable(
-                        surface: SurfaceTexture,
-                        width: Int,
-                        height: Int,
-                    ) {
+                    private fun play(surface: SurfaceTexture) {
                         try {
                             val videoFile = File(ctx.cacheDir, "xdovo_background.mp4")
                             if (!videoFile.exists() || videoFile.length() == 0L) {
@@ -46,14 +45,28 @@ fun VideoBackground(modifier: Modifier = Modifier) {
                                 setSurface(Surface(surface))
                                 isLooping = true
                                 setVolume(0f, 0f)
+                                setOnErrorListener { _, what, extra ->
+                                    android.util.Log.e(
+                                        "VideoBackground",
+                                        "playback error what=$what extra=$extra",
+                                    )
+                                    false
+                                }
                                 setOnPreparedListener { it.start() }
                                 prepareAsync()
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            android.util.Log.e("VideoBackground", "failed to start video", e)
                             player?.release()
                             player = null
                         }
                     }
+
+                    override fun onSurfaceTextureAvailable(
+                        surface: SurfaceTexture,
+                        width: Int,
+                        height: Int,
+                    ) = play(surface)
 
                     override fun onSurfaceTextureSizeChanged(
                         surface: SurfaceTexture,

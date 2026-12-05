@@ -348,6 +348,21 @@ fun SettingPagerMiuix(
                                     actions.onOpenTools()
                                 }
                             )
+                            ArrowPreference(
+                                title = stringResource(R.string.home_install_builtin_title),
+                                summary = stringResource(R.string.home_install_builtin_summary),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.VerifiedUser,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.home_install_builtin_title),
+                                        tint = colorScheme.onBackground
+                                    )
+                                },
+                                onClick = {
+                                    actions.onInstallBuiltinHideModule()
+                                }
+                            )
                         }
                         Box(
                             modifier = Modifier
