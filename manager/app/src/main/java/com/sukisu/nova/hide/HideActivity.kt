@@ -180,7 +180,8 @@ class HideActivity : ComponentActivity() {
                     scope.launch {
                         busy = true
                         log = "正在触发系统框架软重启（约 20 秒），无需整机重启…"
-                        withContext(Dispatchers.IO) { HideKit.softRestart() }
+                        val r = withContext(Dispatchers.IO) { HideKit.softRestart() }
+                        log = r.output.ifEmpty { "已发送软重启信号" }
                         busy = false
                         Toast.makeText(context, "已触发软重启，稍等片刻桌面图标会消失", Toast.LENGTH_LONG).show()
                     }

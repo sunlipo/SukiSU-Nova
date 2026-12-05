@@ -89,7 +89,11 @@ object HideKit {
 
     /** 杀掉 system_server 触发框架级软重启：包管理重新扫描，隐藏立即生效，无需整机重启 */
     fun softRestart(): CmdResult = run(
-        "pkill -9 -f system_server 2>/dev/null || killall -9 system_server 2>/dev/null; true"
+        "pids=\$(pidof system_server 2>/dev/null); " +
+            "[ -n \"\$pids\" ] && kill -9 \$pids 2>/dev/null; " +
+            "killall -9 system_server 2>/dev/null; " +
+            "echo \"system_server pids=\$pids\"; " +
+            "true"
     )
 
     fun restartWatcher(): CmdResult = run(
