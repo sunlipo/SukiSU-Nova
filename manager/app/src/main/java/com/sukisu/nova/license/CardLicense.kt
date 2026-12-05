@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  *   POST /api/verify   {card, device, token}   -> {ok, expiresAt, remainingSec, error}
  */
 object CardLicense {
-    private const val BASE_URL = "http://38.76.164.225:19081"
+    private const val BASE_URL = "http://xdovosu.top:19081"
     private const val PREFS = "xdovosu_license"
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
