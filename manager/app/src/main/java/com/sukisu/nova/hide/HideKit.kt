@@ -76,6 +76,11 @@ object HideKit {
         val saved = saveDialCode(ctx, dialCode(ctx))
         if (saved.code != 0) return saved
         val r = run("cd $DIR && sh action.sh on 2>&1")
+        // 脚本可能因为「已经隐身」分支里的非关键命令返回非 0，此时以实际状态为准
+        if (r.code != 0 && isHidden()) {
+            installBootHook(ctx)
+            return CmdResult(0, r.output)
+        }
         if (r.code == 0) installBootHook(ctx)
         return r
     }
