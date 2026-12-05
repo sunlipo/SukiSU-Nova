@@ -55,6 +55,16 @@ class ModuleRepositoryImpl : ModuleRepository {
                         suppressedByBuiltin = obj.optBoolean("suppressed_by_builtin")
                     )
                 }.toList()
+                // 同一 id 可能来自已安装目录与待重启目录（modules / modules_update），
+                // 直接展示会让列表 key 重复导致 LazyColumn 崩溃；这里按 id 去重，
+                // 优先保留已安装（update=false）的那条。
+                .fold(LinkedHashMap<String, Module>()) { acc, module ->
+                    val existing = acc[module.id]
+                    if (existing == null || (existing.update && !module.update)) {
+                        acc[module.id] = module
+                    }
+                    acc
+                }.values.toList()
         }
     }
 
