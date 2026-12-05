@@ -175,7 +175,6 @@ fun HomePagerMaterial(
             InfoCard(systemInfo = state.systemInfo, showFullStatus = state.showFullStatus)
             SupportLinks(
                 onOpenUrl = actions.onOpenUrl,
-                onInstallBuiltinModule = actions.onInstallBuiltinModule,
             )
             Spacer(
                 Modifier.height(
@@ -603,7 +602,6 @@ private fun WarningCard(
 @Composable
 private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
-    onInstallBuiltinModule: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val leihhenUrl =
@@ -652,17 +650,6 @@ private fun SupportLinks(
                     leadingContent = {
                         IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_xinsui))
                     },
-                )
-            }
-            item {
-                SegmentedListItem(
-                    onClick = onInstallBuiltinModule,
-                    headlineContent = { Text(stringResource(R.string.home_install_builtin_title)) },
-                    supportingContent = { Text(stringResource(R.string.home_install_builtin_summary)) },
-                    leadingContent = {
-                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_install_builtin_title))
-                    },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 )
             }
         }
@@ -843,7 +830,7 @@ private fun HomeScreenPreviewContent(
                 actions = actions
             )
             InfoCard(previewSystemInfo.copy(selinuxStatus = selinuxStatus), showFullStatus = true)
-            SupportLinks(onOpenUrl = {}, onInstallBuiltinModule = {})
+            SupportLinks(onOpenUrl = {})
         }
     }
 }

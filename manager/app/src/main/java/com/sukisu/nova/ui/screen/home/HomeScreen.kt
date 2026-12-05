@@ -147,15 +147,6 @@ fun HomePager(
                 content = themeStoreConfirmContent,
             )
         },
-        onInstallBuiltinModule = {
-            if (!state.isRootAvailable) {
-                Toast.makeText(context, R.string.root_required, Toast.LENGTH_SHORT).show()
-            } else {
-                context.startActivity(
-                    android.content.Intent(context, com.sukisu.nova.hide.HideActivity::class.java)
-                )
-            }
-        },
         onJailbreakClick = {
             loadingDialog.showLoading()
             context.startService(Intent(context, MagicaService::class.java))
