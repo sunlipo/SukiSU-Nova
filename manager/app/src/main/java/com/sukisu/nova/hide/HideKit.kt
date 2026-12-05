@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
  * 不安装任何 KSU 模块：运行时把 APK 里内置的 hidekit 解压到 /data/adb/xdovosu-hide，
  * 再用 root 直接执行，所以模块列表里不会出现额外模块。
  *
- * 注意：脚本内部靠 `MODDIR=${0%/*}` 推导自身目录，所以**必须用绝对路径**调用
+ * 注意：脚本内部用 MODDIR 从 $0（脚本自身路径）推导所在目录，所以**必须用绝对路径**调用
  * （`sh /data/adb/xdovosu-hide/action.sh on`）。若用 `cd DIR && sh action.sh` 调用，
  * `$0` 只是 `action.sh`，MODDIR 会退化成 `action.sh`，进而 BIN 找不到 → 隐身永远失败。
  */
