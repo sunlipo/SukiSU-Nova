@@ -79,15 +79,18 @@ internal fun HideMaterial(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideStatusSection(s: HideUiState) {
-    val stateText = when (s.hidden) {
-        true -> stringResource(R.string.hide_state_hidden)
-        false -> stringResource(R.string.hide_state_visible)
-        null -> stringResource(R.string.hide_state_checking)
+    val broken = s.hidden != true && s.marked == true
+    val stateText = when {
+        s.hidden == true -> stringResource(R.string.hide_state_hidden)
+        broken -> stringResource(R.string.hide_state_broken)
+        s.hidden == null -> stringResource(R.string.hide_state_checking)
+        else -> stringResource(R.string.hide_state_visible)
     }
-    val (stateBg, stateFg) = when (s.hidden) {
-        true -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        false -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface
-        null -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+    val (stateBg, stateFg) = when {
+        s.hidden == true -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        broken -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        s.hidden == null -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface
     }
     val licenseBg = if (s.activated) {
         MaterialTheme.colorScheme.tertiaryContainer
@@ -118,6 +121,13 @@ private fun HideStatusSection(s: HideUiState) {
             tagBackground = licenseBg,
             tagContent = licenseFg,
         )
+        if (broken) {
+            Text(
+                text = stringResource(R.string.hide_warn_stale),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
@@ -178,10 +188,10 @@ private fun HideDialSection(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideActionSection(s: HideUiState, a: HideActions) {
-    val actionText = if (s.hidden == true) {
-        stringResource(R.string.hide_action_reenable)
-    } else {
-        stringResource(R.string.hide_action_enable)
+    val actionText = when {
+        s.hidden == true -> stringResource(R.string.hide_action_reenable)
+        s.marked == true -> stringResource(R.string.hide_action_repair)
+        else -> stringResource(R.string.hide_action_enable)
     }
     HideSection(R.string.hide_section_actions) {
         Button(

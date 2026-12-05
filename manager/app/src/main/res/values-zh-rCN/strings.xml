@@ -156,7 +156,10 @@
     <string name="hide_section_status">状态</string>
     <string name="hide_state_hidden">已隐身</string>
     <string name="hide_state_visible">未隐身</string>
+    <string name="hide_state_broken">需要修复</string>
     <string name="hide_state_checking">检测中…</string>
+    <string name="hide_warn_stale">状态文件还写着「已隐身」，但一个假件都没挂上——重启或更新 APK 会让挂载失效（状态文件不会跟着清）。点「修复隐身」重新挂一次即可。</string>
+    <string name="hide_action_repair">修复隐身</string>
     <string name="hide_section_license">卡密</string>
     <string name="hide_license_ok">已激活</string>
     <string name="hide_license_none">未激活</string>

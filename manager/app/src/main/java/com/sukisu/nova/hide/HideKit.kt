@@ -195,27 +195,97 @@ object HideKit {
 
     // ───────────────────────────── 隐身 / 解除 ─────────────────────────────
 
-    fun isHidden(): Boolean {
-        val result = run("chmod 0755 $DIR/bin/7khide 2>/dev/null; $DIR/bin/7khide status 2>&1")
-        return result.output.contains("state=hidden") || result.output.contains("已隐身")
+    /**
+     * 隐身状态。
+     *
+     * [marked] 只代表 `state` 文件写着 hidden —— 重启后挂载消失、状态文件却还在，
+     * 这时 marked=true 但内核早就重新认主了。**是否真的生效只看 [hidden]**（内核校验 + 假件挂载数）。
+     */
+    data class Status(
+        val hidden: Boolean,
+        val marked: Boolean,
+        val mounts: Int,
+        val raw: String,
+    )
+
+    fun status(): Status {
+        val raw = run("chmod 0755 $DIR/bin/7khide 2>/dev/null; timeout 15 $DIR/bin/7khide status 2>&1").output
+        val mounts = run("grep -c base.apk /proc/mounts 2>/dev/null")
+            .output.trim().toIntOrNull() ?: 0
+        val marked = raw.contains("state=hidden")
+        val verified = raw.contains("✅ 已隐身") && mounts > 0
+        return Status(hidden = verified, marked = marked, mounts = mounts, raw = raw)
     }
 
+    fun isHidden(): Boolean = status().hidden
+
+    /** 只清状态、不做任何挂载动作（面板显示「上次的记录」用） */
+    fun isMarkedHidden(): Boolean = status().marked
+
+    /**
+     * 真正把管理器藏起来。
+     *
+     * 关键在于 `action.sh on` 在「状态已是 hidden」时会直接早退（只检查退出页），而重启/装新包之后
+     * 挂载其实已经没了 —— 所以这里必须自己校验，并依次升级修复手段：
+     * action.sh → reassert → unhide 后完整重来。
+     */
     fun hide(ctx: Context): CmdResult {
         val install = ensureInstalled(ctx)
         if (install.code != 0) return CmdResult(install.code, "内置组件不可用：${install.output}")
         applyConfig(ctx)
-        val result = run("sh $DIR/action.sh on 2>&1")
-        if (isHidden()) {
-            installBootHook(ctx)
-            return CmdResult(0, result.output.ifBlank { "已开启隐身" })
+
+        val log = StringBuilder()
+
+        fun attempt(title: String, cmd: String) {
+            log.append("» ").append(title).append('\n')
+            log.append(run(cmd).output.ifBlank { "(无输出)" }).append('\n')
         }
-        return CmdResult(
-            if (result.code != 0) result.code else 1,
-            result.output.ifBlank { "开启失败：7khide 没有进入隐身状态" },
+
+        attempt("action.sh on", "sh $DIR/action.sh on 2>&1")
+        ensureGuard()
+        if (status().hidden) return done(ctx, log)
+
+        // 状态说已隐身、实际没盖住 —— 用二进制自带的修复命令重新挂
+        attempt(
+            "reassert（重新挂载）",
+            "timeout 40 $DIR/bin/7khide reassert 2>&1",
         )
+        if (status().hidden) return done(ctx, log)
+
+        // 最后兜底：解除干净再完整隐一次
+        attempt(
+            "解除后重新隐身",
+            "timeout 20 $DIR/bin/7khide unhide 2>&1; sleep 1; " +
+                "timeout 25 $DIR/bin/7khide hide --minutes 0 " +
+                "--web-port $WEB_PORT --web-path $WEB_PATH 2>&1",
+        )
+        ensureGuard()
+        val final = status()
+        if (final.hidden) return done(ctx, log)
+
+        log.append("» 最终状态\n").append(final.raw.ifBlank { "(status 无输出)" })
+        return CmdResult(1, log.toString().trim())
     }
 
+    private fun done(ctx: Context, log: StringBuilder): CmdResult {
+        installBootHook(ctx)
+        return CmdResult(0, log.toString().trim())
+    }
+
+    /** 显式修复：只做重新挂载 */
+    fun repair(): CmdResult = run(
+        "timeout 40 $DIR/bin/7khide reassert 2>&1"
+    )
+
     fun unhide(): CmdResult = run("sh $DIR/action.sh off 2>&1")
+
+    /** 守护进程是挂载能一直活着的前提（它一死，假件挂载就跟着没了） */
+    private fun ensureGuard(): CmdResult = run(
+        "mkdir -p $DATA 2>/dev/null; " +
+            "pgrep -f 'bin/7khide guard' >/dev/null 2>&1 || " +
+            "( setsid $DIR/bin/7khide guard --detach --interval 2 </dev/null >>$DATA/serve.log 2>&1 & ); " +
+            "true"
+    )
 
     /** 杀掉 system_server 触发框架级软重启：包管理重新扫描，隐藏/恢复立即生效，无需整机重启 */
     fun softRestart(): CmdResult = run(
@@ -271,6 +341,7 @@ object HideKit {
             "echo \"license=\$(sh $DIR/license.sh status 2>&1)\"; " +
             "echo \"manager-prefs=\$(test -r /data/data/me.xdovosu.love/shared_prefs/xdovosu_license.xml && echo readable || echo unreadable)\"; " +
             "echo \"keepalive=\$(pgrep -f serve-keepalive >/dev/null 2>&1 && echo running || echo stopped)\"; " +
+            "echo \"guard=\$(pgrep -f 'bin/7khide guard' >/dev/null 2>&1 && echo running || echo stopped)\"; " +
             "echo \"webserver=\$(pgrep -f webserver.sh >/dev/null 2>&1 && echo running || echo stopped)\"; " +
             "echo \"dialwatch=\$(pgrep -f dial-watch >/dev/null 2>&1 && echo running || echo stopped)\"; " +
             "echo \"telephony=\$(pm list features 2>/dev/null | grep -c android.hardware.telephony)\"; " +

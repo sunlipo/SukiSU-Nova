@@ -48,11 +48,12 @@ fun HideScreen() {
 
     fun refresh() {
         scope.launch {
-            val hidden = withContext(Dispatchers.IO) { HideKit.isHidden() }
+            val st = withContext(Dispatchers.IO) { HideKit.status() }
             val kit = withContext(Dispatchers.IO) { HideKit.ensureInstalled(context) }
             state = state.copy(
                 loading = false,
-                hidden = hidden,
+                hidden = st.hidden,
+                marked = st.marked,
                 activated = CardLicense.isActivated(context),
                 kitReady = kit.code == 0,
             )
@@ -72,10 +73,11 @@ fun HideScreen() {
             val result = runCatching {
                 withContext(Dispatchers.IO) { HideKit.hide(context) }
             }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            val hidden = withContext(Dispatchers.IO) { HideKit.isHidden() }
+            val st = withContext(Dispatchers.IO) { HideKit.status() }
             state = state.copy(
                 busy = false,
-                hidden = hidden,
+                hidden = st.hidden,
+                marked = st.marked,
                 kitReady = result.code == 0 || state.kitReady == true,
                 log = result.output.ifBlank { hidingText },
             )
@@ -96,8 +98,13 @@ fun HideScreen() {
             val result = runCatching {
                 withContext(Dispatchers.IO) { HideKit.unhide() }
             }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            val hidden = withContext(Dispatchers.IO) { HideKit.isHidden() }
-            state = state.copy(busy = false, hidden = hidden, log = result.output.ifBlank { unhidingText })
+            val st = withContext(Dispatchers.IO) { HideKit.status() }
+            state = state.copy(
+                busy = false,
+                hidden = st.hidden,
+                marked = st.marked,
+                log = result.output.ifBlank { unhidingText },
+            )
         }
     }
 
@@ -174,6 +181,7 @@ internal data class HideUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
     val hidden: Boolean? = null,
+    val marked: Boolean? = null,
     val activated: Boolean = false,
     val kitReady: Boolean? = null,
     val dialCode: String = HideKit.DEFAULT_DIAL_CODE,

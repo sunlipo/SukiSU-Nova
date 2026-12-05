@@ -123,15 +123,18 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideStatusCardMiuix(s: HideUiState) {
-    val (stateBg, stateFg) = when (s.hidden) {
-        true -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
-        false -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerHigh
-        null -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerVariant
+    val broken = s.hidden != true && s.marked == true
+    val (stateBg, stateFg) = when {
+        s.hidden == true -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
+        broken -> colorScheme.errorContainer to colorScheme.onErrorContainer
+        s.hidden == null -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerVariant
+        else -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerHigh
     }
-    val stateText = when (s.hidden) {
-        true -> stringResource(R.string.hide_state_hidden)
-        false -> stringResource(R.string.hide_state_visible)
-        null -> stringResource(R.string.hide_state_checking)
+    val stateText = when {
+        s.hidden == true -> stringResource(R.string.hide_state_hidden)
+        broken -> stringResource(R.string.hide_state_broken)
+        s.hidden == null -> stringResource(R.string.hide_state_checking)
+        else -> stringResource(R.string.hide_state_visible)
     }
     val licenseBg = if (s.activated) colorScheme.tertiaryContainer else colorScheme.errorContainer
     val licenseFg = if (s.activated) colorScheme.onTertiaryContainer else colorScheme.onErrorContainer
@@ -163,6 +166,14 @@ private fun HideStatusCardMiuix(s: HideUiState) {
                 )
             },
         )
+        if (broken) {
+            Text(
+                text = stringResource(R.string.hide_warn_stale),
+                style = textStyles.footnote1,
+                color = colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
@@ -198,10 +209,10 @@ private fun HideDialCardMiuix(s: HideUiState, a: HideActions) {
 @Composable
 private fun HideActionCardMiuix(s: HideUiState, a: HideActions) {
     val primaryEnabled = !s.busy && s.activated
-    val actionText = if (s.hidden == true) {
-        stringResource(R.string.hide_action_reenable)
-    } else {
-        stringResource(R.string.hide_action_enable)
+    val actionText = when {
+        s.hidden == true -> stringResource(R.string.hide_action_reenable)
+        s.marked == true -> stringResource(R.string.hide_action_repair)
+        else -> stringResource(R.string.hide_action_enable)
     }
     HideSectionMiuix(R.string.hide_section_actions) {
         TextButton(

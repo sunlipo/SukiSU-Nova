@@ -166,7 +166,10 @@
     <string name="hide_section_status">Status</string>
     <string name="hide_state_hidden">Hidden</string>
     <string name="hide_state_visible">Visible</string>
+    <string name="hide_state_broken">Needs repair</string>
     <string name="hide_state_checking">Checking…</string>
+    <string name="hide_warn_stale">The state file still says hidden, but nothing is actually mounted — a reboot or an app update clears the mounts. Tap Repair to re-apply.</string>
+    <string name="hide_action_repair">Repair hiding</string>
     <string name="hide_section_license">License</string>
     <string name="hide_license_ok">Activated</string>
     <string name="hide_license_none">Not activated</string>
