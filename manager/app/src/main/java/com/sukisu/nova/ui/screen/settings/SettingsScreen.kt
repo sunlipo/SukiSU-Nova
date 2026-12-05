@@ -100,11 +100,7 @@ fun SettingPager(
         onOpenSusfsConfig = { navigator.push(Route.SuSFS()) },
         onOpenExtensions = { navigator.push(Route.Extensions) },
         onOpenBuiltinZygisk = { navigator.push(Route.BuiltinZygisk) },
-        onOpenHidePanel = {
-            context.startActivity(
-                android.content.Intent(context, com.sukisu.nova.hide.HideActivity::class.java)
-            )
-        },
+        onOpenHidePanel = { navigator.push(Route.HidePanel) },
     )
 
     when (LocalUiMode.current) {

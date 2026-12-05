@@ -166,6 +166,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object HidePanel: Route
+
+    @Parcelize
+    @Serializable
     data object UmountManager: Route
 
     
