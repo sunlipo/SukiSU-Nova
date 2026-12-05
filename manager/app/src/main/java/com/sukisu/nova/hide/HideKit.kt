@@ -32,6 +32,8 @@ object HideKit {
         return run(
             "mkdir -p $DIR && rm -rf $DIR/* && " +
                 "unzip -o '${zip.absolutePath}' -d $DIR >/dev/null 2>&1; " +
+                // 兜底：若 zip 里混入 Windows 换行，先转成 LF，否则脚本变量会带 \r 导致 rc=126
+                "for f in $DIR/*.sh; do tr -d '\\r' < \"\$f\" > \"\$f.tmp\" 2>/dev/null && mv \"\$f.tmp\" \"\$f\"; done; " +
                 "chmod 0755 $DIR/*.sh $DIR/bin/7khide 2>/dev/null; " +
                 "test -x $DIR/bin/7khide"
         )
