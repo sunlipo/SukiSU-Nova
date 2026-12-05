@@ -64,7 +64,7 @@ class HideActivity : ComponentActivity() {
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("管理器隐身", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("管理器隐身 · v2", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(
                 "内置功能，无需安装模块。隐身时管理器会从桌面消失；在拨号盘输入暗码即可解除。",
                 fontSize = 13.sp,

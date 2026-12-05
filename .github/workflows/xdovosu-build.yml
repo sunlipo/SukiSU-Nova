@@ -154,6 +154,7 @@ jobs:
           set -eux
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew clean --no-daemon
           ./gradlew :app:assembleRelease \
             -PKSU_NAME=xdovosu \
             -PKSU_PACKAGE_NAME=me.xdovosu.love \
