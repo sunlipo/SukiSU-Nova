@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -18,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,14 +54,13 @@ internal fun HideMaterial(s: HideUiState, a: HideActions) {
                 .padding(padding)
                 .nestedScroll(scroll.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (s.busy || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             HideStatusSection(s)
-            HideDialSection(s, a)
+            HideRestoreSection(s, a)
             HideActionSection(s, a)
             HideLogSection(s)
 
@@ -79,19 +76,6 @@ internal fun HideMaterial(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideStatusSection(s: HideUiState) {
-    val broken = s.hidden != true && s.marked == true
-    val stateText = when {
-        s.hidden == true -> stringResource(R.string.hide_state_hidden)
-        broken -> stringResource(R.string.hide_state_broken)
-        s.hidden == null -> stringResource(R.string.hide_state_checking)
-        else -> stringResource(R.string.hide_state_visible)
-    }
-    val (stateBg, stateFg) = when {
-        s.hidden == true -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        broken -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        s.hidden == null -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface
-    }
     val licenseBg = if (s.activated) {
         MaterialTheme.colorScheme.tertiaryContainer
     } else {
@@ -108,26 +92,35 @@ private fun HideStatusSection(s: HideUiState) {
         stringResource(R.string.hide_license_none)
     }
 
+    val backupBg = when (s.backupReady) {
+        true -> MaterialTheme.colorScheme.primaryContainer
+        false -> MaterialTheme.colorScheme.errorContainer
+        null -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val backupFg = when (s.backupReady) {
+        true -> MaterialTheme.colorScheme.onPrimaryContainer
+        false -> MaterialTheme.colorScheme.onErrorContainer
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val backupText = when (s.backupReady) {
+        true -> stringResource(R.string.hide_backup_ready, s.backupMb)
+        false -> stringResource(R.string.hide_backup_missing)
+        null -> stringResource(R.string.hide_state_checking)
+    }
+
     HideSection(R.string.hide_section_status) {
-        HideInfoRow(
-            label = stringResource(R.string.hide_section_status),
-            tag = stateText,
-            tagBackground = stateBg,
-            tagContent = stateFg,
-        )
         HideInfoRow(
             label = stringResource(R.string.hide_section_license),
             tag = licenseText,
             tagBackground = licenseBg,
             tagContent = licenseFg,
         )
-        if (broken) {
-            Text(
-                text = stringResource(R.string.hide_warn_stale),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+        HideInfoRow(
+            label = stringResource(R.string.hide_section_backup),
+            tag = backupText,
+            tagBackground = backupBg,
+            tagContent = backupFg,
+        )
     }
 }
 
@@ -158,41 +151,35 @@ private fun HideInfoRow(
 }
 
 @Composable
-private fun HideDialSection(s: HideUiState, a: HideActions) {
-    HideSection(R.string.hide_section_dial) {
-        OutlinedTextField(
-            value = s.dialCode,
-            onValueChange = a.onDialCodeChange,
-            label = { Text(stringResource(R.string.hide_dial_label)) },
-            singleLine = true,
-            enabled = !s.busy,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
-        )
+private fun HideRestoreSection(s: HideUiState, a: HideActions) {
+    HideSection(R.string.hide_section_restore) {
         Text(
-            text = stringResource(R.string.hide_dial_desc),
+            text = stringResource(R.string.hide_restore_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(
-            onClick = a.onSaveDialCode,
-            enabled = !s.busy && s.dialCode.length >= 4,
+        SelectionContainer {
+            Text(
+                text = s.backupPath,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        TextButton(
+            onClick = a.onCopyPath,
+            enabled = !s.busy,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 44.dp),
         ) {
-            Text(stringResource(R.string.hide_dial_save))
+            Text(stringResource(R.string.hide_action_copy_path))
         }
     }
 }
 
 @Composable
 private fun HideActionSection(s: HideUiState, a: HideActions) {
-    val actionText = when {
-        s.hidden == true -> stringResource(R.string.hide_action_reenable)
-        s.marked == true -> stringResource(R.string.hide_action_repair)
-        else -> stringResource(R.string.hide_action_enable)
-    }
     HideSection(R.string.hide_section_actions) {
         Button(
             onClick = a.onHide,
@@ -201,34 +188,16 @@ private fun HideActionSection(s: HideUiState, a: HideActions) {
                 .fillMaxWidth()
                 .heightIn(min = 52.dp),
         ) {
-            Text(actionText)
+            Text(stringResource(R.string.hide_action_hide))
         }
         TextButton(
-            onClick = a.onUnhide,
+            onClick = a.onPrepare,
             enabled = !s.busy,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp),
         ) {
-            Text(stringResource(R.string.hide_action_disable))
-        }
-        TextButton(
-            onClick = a.onSoftRestart,
-            enabled = !s.busy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-        ) {
-            Text(stringResource(R.string.hide_action_soft_restart))
-        }
-        TextButton(
-            onClick = a.onOpenExitPage,
-            enabled = !s.busy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-        ) {
-            Text(stringResource(R.string.hide_action_open_page))
+            Text(stringResource(R.string.hide_action_prepare))
         }
         TextButton(
             onClick = a.onDiagnose,

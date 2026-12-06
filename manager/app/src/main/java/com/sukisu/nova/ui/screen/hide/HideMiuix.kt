@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -38,7 +37,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -99,7 +97,6 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
                 .fillMaxSize()
                 .nestedScroll(scroll.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .imePadding()
                 .padding(padding)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -107,7 +104,7 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
             if (s.busy || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             HideStatusCardMiuix(s)
-            HideDialCardMiuix(s, a)
+            HideRestoreCardMiuix(s, a)
             HideActionCardMiuix(s, a)
             HideLogCardMiuix(s)
 
@@ -123,81 +120,76 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideStatusCardMiuix(s: HideUiState) {
-    val broken = s.hidden != true && s.marked == true
-    val (stateBg, stateFg) = when {
-        s.hidden == true -> colorScheme.primaryContainer to colorScheme.onPrimaryContainer
-        broken -> colorScheme.errorContainer to colorScheme.onErrorContainer
-        s.hidden == null -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerVariant
-        else -> colorScheme.surfaceContainerHigh to colorScheme.onSurfaceContainerHigh
-    }
-    val stateText = when {
-        s.hidden == true -> stringResource(R.string.hide_state_hidden)
-        broken -> stringResource(R.string.hide_state_broken)
-        s.hidden == null -> stringResource(R.string.hide_state_checking)
-        else -> stringResource(R.string.hide_state_visible)
-    }
     val licenseBg = if (s.activated) colorScheme.tertiaryContainer else colorScheme.errorContainer
     val licenseFg = if (s.activated) colorScheme.onTertiaryContainer else colorScheme.onErrorContainer
+    val licenseText = if (s.activated) {
+        stringResource(R.string.hide_license_ok)
+    } else {
+        stringResource(R.string.hide_license_none)
+    }
 
-    HideRowsCardMiuix {
-        BasicComponent(
-            title = stringResource(R.string.hide_section_status),
-            summary = stringResource(R.string.hide_panel_summary),
-            endActions = {
-                StatusTag(
-                    label = stateText,
-                    backgroundColor = stateBg,
-                    contentColor = stateFg,
-                )
-            },
-        )
+    val backupBg = when (s.backupReady) {
+        true -> colorScheme.primaryContainer
+        false -> colorScheme.errorContainer
+        null -> colorScheme.surfaceContainerHigh
+    }
+    val backupFg = when (s.backupReady) {
+        true -> colorScheme.onPrimaryContainer
+        false -> colorScheme.onErrorContainer
+        null -> colorScheme.onSurfaceContainerVariant
+    }
+    val backupText = when (s.backupReady) {
+        true -> stringResource(R.string.hide_backup_ready, s.backupMb)
+        false -> stringResource(R.string.hide_backup_missing)
+        null -> stringResource(R.string.hide_state_checking)
+    }
+
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         BasicComponent(
             title = stringResource(R.string.hide_section_license),
             summary = "",
             endActions = {
                 StatusTag(
-                    label = if (s.activated) {
-                        stringResource(R.string.hide_license_ok)
-                    } else {
-                        stringResource(R.string.hide_license_none)
-                    },
+                    label = licenseText,
                     backgroundColor = licenseBg,
                     contentColor = licenseFg,
                 )
             },
         )
-        if (broken) {
-            Text(
-                text = stringResource(R.string.hide_warn_stale),
-                style = textStyles.footnote1,
-                color = colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
+        BasicComponent(
+            title = stringResource(R.string.hide_section_backup),
+            summary = "",
+            endActions = {
+                StatusTag(
+                    label = backupText,
+                    backgroundColor = backupBg,
+                    contentColor = backupFg,
+                )
+            },
+        )
     }
 }
 
 @Composable
-private fun HideDialCardMiuix(s: HideUiState, a: HideActions) {
-    HideSectionMiuix(R.string.hide_section_dial) {
-        TextField(
-            value = s.dialCode,
-            onValueChange = a.onDialCodeChange,
-            label = stringResource(R.string.hide_dial_label),
-            useLabelAsPlaceholder = true,
-            singleLine = true,
-            enabled = !s.busy,
-            modifier = Modifier.fillMaxWidth(),
-        )
+private fun HideRestoreCardMiuix(s: HideUiState, a: HideActions) {
+    HideSectionMiuix(R.string.hide_section_restore) {
         Text(
-            text = stringResource(R.string.hide_dial_desc),
+            text = stringResource(R.string.hide_restore_desc),
             style = textStyles.footnote1,
             color = colorScheme.onSurfaceVariantSummary,
         )
+        SelectionContainer {
+            Text(
+                text = s.backupPath,
+                style = textStyles.footnote2,
+                fontFamily = FontFamily.Monospace,
+                color = colorScheme.onSurface,
+            )
+        }
         TextButton(
-            text = stringResource(R.string.hide_dial_save),
-            onClick = a.onSaveDialCode,
-            enabled = !s.busy && s.dialCode.length >= 4,
+            text = stringResource(R.string.hide_action_copy_path),
+            onClick = a.onCopyPath,
+            enabled = !s.busy,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp),
@@ -208,48 +200,24 @@ private fun HideDialCardMiuix(s: HideUiState, a: HideActions) {
 
 @Composable
 private fun HideActionCardMiuix(s: HideUiState, a: HideActions) {
-    val primaryEnabled = !s.busy && s.activated
-    val actionText = when {
-        s.hidden == true -> stringResource(R.string.hide_action_reenable)
-        s.marked == true -> stringResource(R.string.hide_action_repair)
-        else -> stringResource(R.string.hide_action_enable)
-    }
     HideSectionMiuix(R.string.hide_section_actions) {
         TextButton(
-            text = actionText,
+            text = stringResource(R.string.hide_action_prepare),
+            onClick = a.onPrepare,
+            enabled = !s.busy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp),
+            cornerRadius = 8.dp,
+        )
+        TextButton(
+            text = stringResource(R.string.hide_action_hide),
             colors = ButtonDefaults.textButtonColorsPrimary(),
             onClick = a.onHide,
-            enabled = primaryEnabled,
+            enabled = !s.busy && s.activated,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
-            cornerRadius = 8.dp,
-        )
-        TextButton(
-            text = stringResource(R.string.hide_action_disable),
-            onClick = a.onUnhide,
-            enabled = !s.busy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-            cornerRadius = 8.dp,
-        )
-        TextButton(
-            text = stringResource(R.string.hide_action_soft_restart),
-            onClick = a.onSoftRestart,
-            enabled = !s.busy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-            cornerRadius = 8.dp,
-        )
-        TextButton(
-            text = stringResource(R.string.hide_action_open_page),
-            onClick = a.onOpenExitPage,
-            enabled = !s.busy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
             cornerRadius = 8.dp,
         )
         TextButton(
@@ -279,13 +247,6 @@ private fun HideLogCardMiuix(s: HideUiState) {
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun HideRowsCardMiuix(content: @Composable ColumnScope.() -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        content()
     }
 }
 

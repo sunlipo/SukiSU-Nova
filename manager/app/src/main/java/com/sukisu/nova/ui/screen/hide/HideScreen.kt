@@ -1,7 +1,9 @@
 package com.sukisu.nova.ui.screen.hide
 
-import android.content.Intent
-import android.net.Uri
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +25,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 管理器内置「隐身」面板。
+ * 管理器「隐身」面板。
  *
- * 走管理器的导航栈而不是独立 Activity，因此会跟随当前 UI 模式（Miuix / Material）、
- * 主题色、自定义背景与顶栏模糊，和设置页等原生页面保持一致。
+ * 现在的实现是：把自身 APK 备份到「下载」目录，然后**真的卸载自己**（保留数据）。
+ * 恢复不需要 root —— 点备份的 APK 覆盖安装即可。
  */
 @Composable
 fun HideScreen() {
@@ -34,105 +36,81 @@ fun HideScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var state by remember {
-        mutableStateOf(HideUiState(dialCode = HideKit.dialCode(context)))
-    }
+    var state by remember { mutableStateOf(HideUiState()) }
 
     val idleText = stringResource(R.string.hide_log_idle)
+    val preparingText = stringResource(R.string.hide_msg_preparing)
     val hidingText = stringResource(R.string.hide_msg_hiding)
-    val unhidingText = stringResource(R.string.hide_msg_unhiding)
-    val restartingText = stringResource(R.string.hide_msg_restarting)
-    val savedText = stringResource(R.string.hide_msg_saved)
     val needLicenseText = stringResource(R.string.hide_msg_need_license)
-    val kitMissingText = stringResource(R.string.hide_kit_missing)
 
     fun refresh() {
         scope.launch {
-            val st = withContext(Dispatchers.IO) { HideKit.status() }
-            val kit = withContext(Dispatchers.IO) { HideKit.ensureInstalled(context) }
+            val backup = withContext(Dispatchers.IO) { HideKit.backup() }
             state = state.copy(
                 loading = false,
-                hidden = st.hidden,
-                marked = st.marked,
                 activated = CardLicense.isActivated(context),
-                kitReady = kit.code == 0,
+                backupReady = backup.ready,
+                backupPath = HideKit.BACKUP_USER,
+                backupMb = backup.bytes / 1024 / 1024,
             )
         }
     }
 
     LaunchedEffect(Unit) { refresh() }
 
-    fun startHide() {
+    fun prepare() {
+        if (state.busy) return
+        scope.launch {
+            state = state.copy(busy = true, log = preparingText)
+            val r = runCatching {
+                withContext(Dispatchers.IO) { HideKit.prepare(context) }
+            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
+            val backup = withContext(Dispatchers.IO) { HideKit.backup() }
+            state = state.copy(
+                busy = false,
+                backupReady = backup.ready,
+                backupMb = backup.bytes / 1024 / 1024,
+                log = r.output.ifBlank { preparingText },
+            )
+            Toast.makeText(
+                context,
+                r.output.ifBlank { preparingText },
+                if (r.code == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    fun hideNow() {
+        if (state.busy) return
+        scope.launch {
+            state = state.copy(busy = true, log = hidingText)
+            val r = runCatching {
+                withContext(Dispatchers.IO) { HideKit.hide(context) }
+            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
+            state = state.copy(busy = false, log = r.output.ifBlank { hidingText })
+            if (r.code != 0) {
+                Toast.makeText(context, r.output.ifBlank { hidingText }, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun confirmHide() {
         if (state.busy) return
         if (!state.activated) {
             Toast.makeText(context, needLicenseText, Toast.LENGTH_SHORT).show()
             return
         }
-        scope.launch {
-            state = state.copy(busy = true, log = hidingText)
-            val result = runCatching {
-                withContext(Dispatchers.IO) { HideKit.hide(context) }
-            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            val st = withContext(Dispatchers.IO) { HideKit.status() }
-            state = state.copy(
-                busy = false,
-                hidden = st.hidden,
-                marked = st.marked,
-                kitReady = result.code == 0 || state.kitReady == true,
-                log = result.output.ifBlank { hidingText },
+        AlertDialog.Builder(context)
+            .setTitle(R.string.hide_confirm_title)
+            .setMessage(
+                context.getString(
+                    R.string.hide_confirm_message,
+                    HideKit.BACKUP_USER,
+                ),
             )
-            if (result.code != 0) {
-                Toast.makeText(
-                    context,
-                    result.output.ifBlank { kitMissingText },
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
-    }
-
-    fun startUnhide() {
-        if (state.busy) return
-        scope.launch {
-            state = state.copy(busy = true, log = unhidingText)
-            val result = runCatching {
-                withContext(Dispatchers.IO) { HideKit.unhide() }
-            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            val st = withContext(Dispatchers.IO) { HideKit.status() }
-            state = state.copy(
-                busy = false,
-                hidden = st.hidden,
-                marked = st.marked,
-                log = result.output.ifBlank { unhidingText },
-            )
-        }
-    }
-
-    fun softRestart() {
-        if (state.busy) return
-        scope.launch {
-            state = state.copy(busy = true, log = restartingText)
-            val result = runCatching {
-                withContext(Dispatchers.IO) { HideKit.softRestart() }
-            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            state = state.copy(busy = false, log = result.output.ifBlank { restartingText })
-        }
-    }
-
-    fun saveDialCode() {
-        if (state.busy) return
-        scope.launch {
-            state = state.copy(busy = true)
-            val result = runCatching {
-                withContext(Dispatchers.IO) { HideKit.saveDialCode(context, state.dialCode) }
-            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
-            state = state.copy(busy = false, log = result.output.ifBlank { savedText })
-            Toast.makeText(
-                context,
-                result.output.ifBlank { savedText },
-                if (result.code == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
-            ).show()
-        }
+            .setNegativeButton(R.string.hide_confirm_cancel, null)
+            .setPositiveButton(R.string.hide_confirm_ok) { _, _ -> hideNow() }
+            .show()
     }
 
     fun diagnose() {
@@ -140,35 +118,27 @@ fun HideScreen() {
         scope.launch {
             state = state.copy(busy = true, log = "")
             val text = runCatching {
-                withContext(Dispatchers.IO) { HideKit.diagnose() }
+                withContext(Dispatchers.IO) { HideKit.diagnose(context) }
             }.getOrElse { it.message ?: "unknown" }
-            state = state.copy(busy = false, log = text.ifBlank { kitMissingText })
+            state = state.copy(busy = false, log = text.ifBlank { idleText })
         }
     }
 
-    fun openExitPage() {
+    fun copyPath() {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(HideKit.exitUrl())))
-        }.onFailure {
-            Toast.makeText(context, HideKit.exitUrl(), Toast.LENGTH_LONG).show()
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("path", HideKit.BACKUP_USER))
+            Toast.makeText(context, HideKit.BACKUP_USER, Toast.LENGTH_SHORT).show()
         }
     }
 
     val actions = HideActions(
         onBack = { navigator.pop() },
         onRefresh = { if (!state.busy) refresh() },
-        onDialCodeChange = { value ->
-            state = state.copy(
-                dialCode = value.filter { it.isDigit() || it == '*' || it == '#' || it == '+' }
-                    .take(24),
-            )
-        },
-        onSaveDialCode = { saveDialCode() },
-        onHide = { startHide() },
-        onUnhide = { startUnhide() },
-        onSoftRestart = { softRestart() },
+        onPrepare = { prepare() },
+        onHide = { confirmHide() },
         onDiagnose = { diagnose() },
-        onOpenExitPage = { openExitPage() },
+        onCopyPath = { copyPath() },
     )
 
     when (LocalUiMode.current) {
@@ -180,22 +150,18 @@ fun HideScreen() {
 internal data class HideUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
-    val hidden: Boolean? = null,
-    val marked: Boolean? = null,
     val activated: Boolean = false,
-    val kitReady: Boolean? = null,
-    val dialCode: String = HideKit.DEFAULT_DIAL_CODE,
+    val backupReady: Boolean? = null,
+    val backupPath: String = HideKit.BACKUP_USER,
+    val backupMb: Long = 0L,
     val log: String = "",
 )
 
 internal data class HideActions(
     val onBack: () -> Unit,
     val onRefresh: () -> Unit,
-    val onDialCodeChange: (String) -> Unit,
-    val onSaveDialCode: () -> Unit,
+    val onPrepare: () -> Unit,
     val onHide: () -> Unit,
-    val onUnhide: () -> Unit,
-    val onSoftRestart: () -> Unit,
     val onDiagnose: () -> Unit,
-    val onOpenExitPage: () -> Unit,
+    val onCopyPath: () -> Unit,
 )
