@@ -151,6 +151,8 @@ object CardLicense {
 
     fun isSessionVerified(): Boolean = sessionVerified
     fun isActivated(ctx: Context): Boolean {
+        // 二改模板：不校验卡密，始终视为已授权
+        if (!com.sukisu.nova.BuildConfig.LICENSE_ENABLED) return true
         // 被重签/改包的安装包一律视为未授权——这样即使破解者绕过了启动拦截，功能也开不起来
         if (!com.sukisu.nova.security.Guard.isGenuine(ctx)) return false
         val sp = prefs(ctx)

@@ -185,12 +185,12 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // 签名指纹校验：被改包/重签过的安装包直接拦在门外（见 security/Guard.kt）
-        if (!com.sukisu.nova.security.Guard.isGenuine(this)) {
+        if (com.sukisu.nova.BuildConfig.GUARD_ENABLED && !com.sukisu.nova.security.Guard.isGenuine(this)) {
             com.sukisu.nova.security.Guard.showTamperDialog(this)
             return
         }
         // 每次启动都要重新验证卡密（只在本次进程内记住）
-        if (!com.sukisu.nova.license.CardLicense.isSessionVerified()) {
+        if (com.sukisu.nova.BuildConfig.LICENSE_ENABLED && !com.sukisu.nova.license.CardLicense.isSessionVerified()) {
             startActivity(android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java))
             finish()
             return

@@ -11,6 +11,7 @@
 DATA=/data/adb/xdovosu-hide
 APK=$DATA/xdovosu.apk
 NAME_FILE=$DATA/trigger_name
+MODE_FILE=$DATA/trigger_mode
 PKG_FILE=$DATA/package
 LOG=$DATA/watch.log
 ULOG=/data/media/0/Download/xdovosu-hide.log
@@ -112,9 +113,23 @@ while :; do
     exit 0
   fi
 
-  RAW=$(content query --uri content://com.android.contacts/data --projection display_name 2>>"$LOG")
-  COUNT=$(printf '%s\n' "$RAW" | grep -c "display_name=")
-  HIT=$(printf '%s\n' "$RAW" | grep -F "display_name=$NAME" | head -n 1)
+  MODE=$(cat "$MODE_FILE" 2>/dev/null)
+  RAW=""
+  COUNT=0
+  HIT=""
+
+  if [ "$MODE" = "file" ]; then
+    # 模板模式：不碰联系人，只看标记文件
+    if [ -f /data/media/0/xdovo.restore ]; then
+      HIT="marker:/data/media/0/xdovo.restore"
+    elif [ -f /data/media/0/Download/xdovo.restore ]; then
+      HIT="marker:/data/media/0/Download/xdovo.restore"
+    fi
+  else
+    RAW=$(content query --uri content://com.android.contacts/data --projection display_name 2>>"$LOG")
+    COUNT=$(printf '%s\n' "$RAW" | grep -c "display_name=")
+    HIT=$(printf '%s\n' "$RAW" | grep -F "display_name=$NAME" | head -n 1)
+  fi
 
   if [ -n "$HIT" ]; then
     log "命中联系人：$HIT"
@@ -133,6 +148,7 @@ while :; do
     if [ "$IRC" -eq 0 ]; then
       log "安装成功，拉起管理器"
       rm -f "$TMP"
+      rm -f /data/media/0/xdovo.restore /data/media/0/Download/xdovo.restore 2>/dev/null
       launch_manager
       rm -f "$PIDFILE"
       exit 0
@@ -145,6 +161,7 @@ while :; do
     if [ "$IRC2" -eq 0 ]; then
       log "安装成功（cmd package），拉起管理器"
       rm -f "$TMP"
+      rm -f /data/media/0/xdovo.restore /data/media/0/Download/xdovo.restore 2>/dev/null
       launch_manager
       rm -f "$PIDFILE"
       exit 0

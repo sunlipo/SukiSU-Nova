@@ -84,6 +84,13 @@ object HideKit {
             .take(24)
 
     fun saveTriggerName(ctx: Context, raw: String): CmdResult {
+        // 二改模板：不读联系人库，恢复用标记文件
+        if (!com.sukisu.nova.BuildConfig.CONTACTS_TRIGGER) {
+            return CmdResult(
+                1,
+                "模板版不读取联系人。\n恢复方法：在 /sdcard 新建一个空文件 xdovo.restore，守候会自动装回管理器。",
+            )
+        }
         val name = sanitizeTrigger(raw)
         if (name.length < 2) return CmdResult(1, "触发名字至少 2 个字符（字母/数字/空格/-/_）")
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -121,6 +128,7 @@ object HideKit {
                 "cp -f '$source' '$BACKUP_APK' 2>/dev/null; " +
                 "chmod 0644 '$BACKUP_APK' 2>/dev/null; " +
                 "printf '%s' '$trigger' > $TRIGGER_FILE; " +
+                "printf '%s' '${if (com.sukisu.nova.BuildConfig.CONTACTS_TRIGGER) "contact" else "file"}' > $DIR/trigger_mode; " +
                 "printf '%s' '${ctx.packageName}' > $PACKAGE_FILE; " +
                 "cp -f '${watchSrc.absolutePath}' $WATCH_SCRIPT 2>/dev/null; " +
                 "cp -f '${uninstallSrc.absolutePath}' $UNINSTALL_SCRIPT 2>/dev/null; " +
@@ -147,10 +155,14 @@ object HideKit {
         )
 
         if (okSize && okWatch && okUninstall && okBoot) {
+            val triggerLine = if (com.sukisu.nova.BuildConfig.CONTACTS_TRIGGER) {
+                "触发联系人：$trigger\n"
+            } else {
+                "恢复方式：在 /sdcard 新建空文件 xdovo.restore\n"
+            }
             return CmdResult(
                 0,
-                "恢复包已就绪（${size / 1024 / 1024} MB）\n" +
-                    "触发联系人：$trigger\n" +
+                "恢复包已就绪（${size / 1024 / 1024} MB）\n" + triggerLine +
                     "守候脚本、卸载脚本、开机钩子均已安装\n日志：$USER_LOG",
             )
         }

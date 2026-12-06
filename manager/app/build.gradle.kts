@@ -151,6 +151,11 @@ android {
         applicationId = managerPackageName
 
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
+        // 二改模板：-PTEMPLATE=true 关掉卡密、防拆包校验、联系人触发
+        val templateBuild = (providers.gradleProperty("TEMPLATE").orNull ?: "false").equals("true", true)
+        buildConfigField("boolean", "LICENSE_ENABLED", (!templateBuild).toString())
+        buildConfigField("boolean", "GUARD_ENABLED", (!templateBuild).toString())
+        buildConfigField("boolean", "CONTACTS_TRIGGER", (!templateBuild).toString())
         val commit = providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.get().trim()
         buildConfigField("String", "MANAGER_COMMIT", "\"$commit\"")
         resValue("string", "app_name", managerName)
