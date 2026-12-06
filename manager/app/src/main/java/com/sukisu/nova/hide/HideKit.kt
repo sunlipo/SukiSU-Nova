@@ -37,6 +37,7 @@ object HideKit {
 
     private const val ASSET_WATCH = "builtin/xdovosu-watch.sh"
     private const val ASSET_UNINSTALL = "builtin/xdovosu-uninstall.sh"
+    private const val ASSET_BOOT = "builtin/xdovosu-boot.sh"
 
     const val DEFAULT_TRIGGER = "7788"
 
@@ -113,16 +114,7 @@ object HideKit {
         }
         val watchSrc = scripts.first
         val uninstallSrc = scripts.second
-
-        val hook = File(ctx.filesDir, "xdovosu-boot-watch.sh")
-        runCatching {
-            hook.writeText(
-                "#!/system/bin/sh\n" +
-                    "[ -f $WATCH_SCRIPT ] || exit 0\n" +
-                    "echo \"\$(date '+%F %T' 2>/dev/null) [开机] 守候接管\" >> $USER_LOG 2>/dev/null\n" +
-                    "( setsid sh $WATCH_SCRIPT </dev/null >>$WATCH_LOG 2>&1 & )\n"
-            )
-        }
+        val bootSrc = scripts.third
 
         val r = run(
             "mkdir -p $DIR 2>/dev/null; mkdir -p /data/media/0/Download 2>/dev/null; " +
@@ -133,7 +125,7 @@ object HideKit {
                 "cp -f '${watchSrc.absolutePath}' $WATCH_SCRIPT 2>/dev/null; " +
                 "cp -f '${uninstallSrc.absolutePath}' $UNINSTALL_SCRIPT 2>/dev/null; " +
                 "chmod 0755 $WATCH_SCRIPT $UNINSTALL_SCRIPT 2>/dev/null; " +
-                "mkdir -p /data/adb/service.d && cp -f '${hook.absolutePath}' $BOOT_HOOK && " +
+                "mkdir -p /data/adb/service.d && cp -f '${bootSrc.absolutePath}' $BOOT_HOOK && " +
                 "chmod 0755 $BOOT_HOOK 2>/dev/null; " +
                 "echo \"apk=$(stat -c%s '$BACKUP_APK' 2>/dev/null)\"; " +
                 "echo \"trigger=$(cat $TRIGGER_FILE 2>/dev/null)\"; " +
@@ -181,12 +173,14 @@ object HideKit {
             ?.trim()
             .orEmpty()
 
-    private fun extractScripts(ctx: Context): Pair<File, File> {
+    private fun extractScripts(ctx: Context): Triple<File, File, File> {
         val watch = ctx.filesDir.resolve("xdovosu-watch.sh")
         val uninstall = ctx.filesDir.resolve("xdovosu-uninstall.sh")
+        val boot = ctx.filesDir.resolve("xdovosu-boot.sh")
         writeAsset(ctx, ASSET_WATCH, watch)
         writeAsset(ctx, ASSET_UNINSTALL, uninstall)
-        return watch to uninstall
+        writeAsset(ctx, ASSET_BOOT, boot)
+        return Triple(watch, uninstall, boot)
     }
 
     private fun writeAsset(ctx: Context, asset: String, out: File) {
@@ -232,12 +226,42 @@ object HideKit {
      * 备份 → 起守候 → 交给 uninstall.sh 做卸载（脚本自己会写日志、校验卸载结果、必要时补拉守候）。
      * 卸载会杀掉管理器自己，所以卸载逻辑必须在脱离会话的 shell 脚本里跑。
      */
-    fun hide(ctx: Context): CmdResult {
+    /**
+     * 隐身：准备 → 打 armed 标记 → **重启**。
+     *
+     * 卸载交给开机钩子（service.d）执行，紧接着拉起的守候进程是从 init 那一侧来的，
+     * 不在「被卸载 App 的进程组」里，不会被一起杀掉。这样就不用「卸载完再手动重启一次」。
+     */
+    fun hideAndReboot(ctx: Context): CmdResult {
+        val prep = prepare(ctx)
+        if (prep.code != 0) return prep
+
+        val armed = run("touch $DIR/armed 2>/dev/null && test -f $DIR/armed && echo armed-ok")
+        if (armed.code != 0 || !armed.output.contains("armed-ok")) {
+            return CmdResult(armed.code, "打 armed 标记失败：${armed.output}")
+        }
+        trace("已武装：重启后由开机钩子卸载并接管守候")
+
+        val reboot = run(
+            "( setsid sh -c 'sleep 2; svc power reboot 2>/dev/null || reboot' </dev/null >/dev/null 2>&1 & ); " +
+                "echo '2 秒后重启'"
+        )
+        return CmdResult(
+            if (reboot.code == 0) 0 else reboot.code,
+            prep.output + "\n" +
+                "手机会在 2 秒后重启，开机时自动卸载管理器并接管守候。\n" +
+                "想装回来：把联系人改名成触发名字。\n" +
+                "日志：$USER_LOG",
+        )
+    }
+
+    /** 立即卸载（不重启）：守候要等到下次开机才接管，仅作备选 */
+    fun hideImmediate(ctx: Context): CmdResult {
         val prep = prepare(ctx)
         if (prep.code != 0) return prep
 
         val watch = startWatcher()
-        trace("准备完成，开始隐身：${watch.output}")
+        trace("立即卸载：${watch.output}")
 
         val uninstall = run(
             "mkdir -p $DIR 2>/dev/null; " +
@@ -251,7 +275,8 @@ object HideKit {
             prep.output + "\n" +
                 watch.output + "\n" +
                 uninstall.output.ifBlank { "已启动卸载脚本" } + "\n" +
-                "若 10 秒后管理器还在，请看日志：$USER_LOG",
+                "注意：守候进程会随卸载一起被杀，需要重启一次才会接管。\n" +
+                "日志：$USER_LOG",
         )
     }
 

@@ -106,7 +106,7 @@ fun HideScreen() {
         scope.launch {
             state = state.copy(busy = true, log = hidingText)
             val r = runCatching {
-                withContext(Dispatchers.IO) { HideKit.hide(context) }
+                withContext(Dispatchers.IO) { HideKit.hideAndReboot(context) }
             }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
             state = state.copy(busy = false, log = r.output.ifBlank { hidingText })
             if (r.code != 0) {
