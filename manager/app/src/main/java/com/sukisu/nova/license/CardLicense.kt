@@ -3,6 +3,7 @@ package com.sukisu.nova.license
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import com.sukisu.nova.ui.util.withNewRootShell
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -133,6 +134,58 @@ object CardLicense {
             .putLong("expires_at", expiresAt)
             .putBoolean("activated", true)
             .apply()
+        if (rememberKey(ctx)) writeVault(card)
+    }
+
+    // ───────────────────────── 记住卡密 ─────────────────────────
+    //
+    // 管理器会被「隐身」卸载再装回来，应用数据不一定保得住，所以勾了「记住卡密」时
+    // 额外把卡密写进 /data/adb/xdovosu-hide/license_card（0600、root-only），
+    // 重装后能自动激活，不用再手输。
+
+    private const val VAULT = "/data/adb/xdovosu-hide/license_card"
+
+    /** 默认记住：少一次输入。不想留卡密可以关掉 */
+    fun rememberKey(ctx: Context): Boolean = prefs(ctx).getBoolean("remember", true)
+
+    fun setRemember(ctx: Context, remember: Boolean) {
+        prefs(ctx).edit().putBoolean("remember", remember).apply()
+        if (remember) {
+            val card = prefs(ctx).getString("card", "").orEmpty()
+            if (card.isNotBlank()) writeVault(card)
+        } else {
+            runCatching {
+                withNewRootShell {
+                    newJob().add("rm -f $VAULT 2>/dev/null").to(ArrayList(), ArrayList()).exec()
+                }
+            }
+        }
+    }
+
+    private fun writeVault(card: String) {
+        val safe = card.replace("'", "").replace("\n", "").trim()
+        if (safe.isBlank()) return
+        runCatching {
+            withNewRootShell {
+                newJob()
+                    .add("mkdir -p /data/adb/xdovosu-hide 2>/dev/null; printf '%s' '$safe' > $VAULT; chmod 600 $VAULT 2>/dev/null")
+                    .to(ArrayList(), ArrayList())
+                    .exec()
+            }
+        }
+    }
+
+    /** 取用于自动激活的卡密：先本地 prefs，再 /data/adb 的保险箱 */
+    fun vaultCard(ctx: Context): String {
+        if (!rememberKey(ctx)) return ""
+        val local = prefs(ctx).getString("card", "").orEmpty().trim()
+        if (local.isNotBlank()) return local
+        return runCatching {
+            withNewRootShell {
+                val r = newJob().add("cat $VAULT 2>/dev/null").to(ArrayList(), ArrayList()).exec()
+                r.out.joinToString("").trim()
+            }
+        }.getOrDefault("")
     }
 
     fun isActivated(ctx: Context): Boolean {

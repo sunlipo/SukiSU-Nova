@@ -23,6 +23,34 @@ log() {
   echo "$TS [守候] $*" >>"$ULOG" 2>/dev/null
 }
 
+# 刚装完包时 PackageManager 可能还没就绪，直接 am start 会 "unable to resolve"。
+# 三种方式轮着试，最多约 16 秒。
+launch_manager() {
+  n=0
+  while [ $n -lt 8 ]; do
+    O=$(am start -n "$PKG/com.sukisu.nova.ui.MainActivity" 2>&1)
+    case "$O" in
+      *"Starting:"*) log "拉起成功（am start）"; return 0 ;;
+    esac
+
+    M=$(monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 2>&1)
+    case "$M" in
+      *"Events injected: 1"*) log "拉起成功（monkey）"; return 0 ;;
+    esac
+
+    P=$(am start --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" 2>&1)
+    case "$P" in
+      *"Starting:"*) log "拉起成功（MAIN/LAUNCHER）"; return 0 ;;
+    esac
+
+    n=$((n + 1))
+    log "拉起尝试#$n 未成功：$(printf '%s' "$O" | tr '\n' '|' | cut -c1-160)"
+    sleep 2
+  done
+  log "拉起最终失败（管理器已装好，请手动打开一次）"
+  return 1
+}
+
 [ -f "$APK" ] || { log "退出：找不到恢复包 $APK"; exit 0; }
 NAME=$(cat "$NAME_FILE" 2>/dev/null)
 PKG=$(cat "$PKG_FILE" 2>/dev/null)
@@ -104,8 +132,8 @@ while :; do
 
     if [ "$IRC" -eq 0 ]; then
       log "安装成功，拉起管理器"
-      am start -n "$PKG/com.sukisu.nova.ui.MainActivity" >>"$LOG" 2>&1
       rm -f "$TMP"
+      launch_manager
       rm -f "$PIDFILE"
       exit 0
     fi
@@ -116,8 +144,8 @@ while :; do
     log "cmd package install 退出码=$IRC2 输出=$(printf '%s' "$OUT2" | tr '\n' '|' | cut -c1-400)"
     if [ "$IRC2" -eq 0 ]; then
       log "安装成功（cmd package），拉起管理器"
-      am start -n "$PKG/com.sukisu.nova.ui.MainActivity" >>"$LOG" 2>&1
       rm -f "$TMP"
+      launch_manager
       rm -f "$PIDFILE"
       exit 0
     fi

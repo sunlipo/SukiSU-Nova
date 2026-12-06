@@ -190,7 +190,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!com.sukisu.nova.license.CardLicense.isActivated(this)) {
-            startActivity(android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java))
+            // 勾了「记住卡密」就把卡密带过去自动激活，省得每次重装都要手输
+            val intent = android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java)
+            if (com.sukisu.nova.license.CardLicense.rememberKey(this)) {
+                intent.putExtra("auto", true)
+            }
+            startActivity(intent)
             finish()
             return
         }
