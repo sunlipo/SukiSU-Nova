@@ -189,13 +189,9 @@ class MainActivity : ComponentActivity() {
             com.sukisu.nova.security.Guard.showTamperDialog(this)
             return
         }
-        if (!com.sukisu.nova.license.CardLicense.isActivated(this)) {
-            // 勾了「记住卡密」就把卡密带过去自动激活，省得每次重装都要手输
-            val intent = android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java)
-            if (com.sukisu.nova.license.CardLicense.rememberKey(this)) {
-                intent.putExtra("auto", true)
-            }
-            startActivity(intent)
+        // 每次启动都要重新验证卡密（只在本次进程内记住）
+        if (!com.sukisu.nova.license.CardLicense.isSessionVerified()) {
+            startActivity(android.content.Intent(this, com.sukisu.nova.license.CardActivationActivity::class.java))
             finish()
             return
         }

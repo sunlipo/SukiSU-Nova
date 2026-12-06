@@ -5,6 +5,16 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -40,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -53,39 +62,34 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * 卡密激活页（黑金）。
+ * 卡密激活页（黑金 · 动态）。
  *
- * 勾了「记住卡密」时会把卡密额外存到 /data/adb/xdovosu-hide/license_card，
- * 所以管理器被隐身卸载再装回来也能自动激活，不用重新输入。
+ * 每次启动都要重新输入卡密（只在本次进程内记一次），激活成功后才进主界面。
+ * 底部实时显示服务器状态：绿点＝已连上，红点＝没连上。
  */
 class CardActivationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val autoTry = intent?.getBooleanExtra("auto", false) ?: false
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                ActivationScreen(this, autoTry)
+                ActivationScreen(this)
             }
         }
     }
 
     @Composable
-    private fun ActivationScreen(activity: ComponentActivity, autoTry: Boolean) {
+    private fun ActivationScreen(activity: ComponentActivity) {
         val context: Context = activity
         val scope = rememberCoroutineScope()
 
-        var card by remember { mutableStateOf(CardLicense.vaultCard(context)) }
-        var remember by remember { mutableStateOf(CardLicense.rememberKey(context)) }
+        var card by remember { mutableStateOf("") }
         var message by remember { mutableStateOf("") }
         var success by remember { mutableStateOf(false) }
         var loading by remember { mutableStateOf(false) }
         var online by remember { mutableStateOf<Boolean?>(null) }
-        var activated by remember { mutableStateOf(CardLicense.isActivated(context)) }
+        var shown by remember { mutableStateOf(false) }
         val deviceId = remember { CardLicense.deviceId(context) }
 
         val gold = Color(0xFFE9CE85)
@@ -93,29 +97,69 @@ class CardActivationActivity : ComponentActivity() {
         val dim = Color(0xFF8E8A7C)
         val panel = Color(0xFF0C0C0E)
 
+        // ── 动效 ──
+        val anim = rememberInfiniteTransition(label = "license")
+        val glow by anim.animateFloat(
+            initialValue = 0.10f,
+            targetValue = 0.28f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "glow",
+        )
+        val ringScale by anim.animateFloat(
+            initialValue = 0.985f,
+            targetValue = 1.015f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(3200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "ring",
+        )
+        val pulse by anim.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "pulse",
+        )
+        val sheen by anim.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "sheen",
+        )
+
         fun goIn() {
             context.startActivity(Intent(context, MainActivity::class.java))
             activity.finish()
         }
 
-        fun submit(raw: String, silent: Boolean = false) {
-            val value = raw.trim()
+        fun submit() {
+            val value = card.trim()
             if (value.isBlank()) {
-                if (!silent) {
-                    message = "请输入卡密"
-                    success = false
-                }
+                message = "请输入卡密"
+                success = false
                 return
             }
+            if (loading) return
             loading = true
-            if (!silent) message = ""
+            message = ""
             scope.launch {
                 val result = withContext(Dispatchers.IO) { CardLicense.activate(context, value) }
                 loading = false
                 if (result.ok) {
                     success = true
-                    message = "激活成功"
-                    activated = true
+                    message = "激活成功，正在进入…"
+                    CardLicense.markSessionVerified()
+                    // 让「激活成功」这一帧先画出来
+                    withContext(Dispatchers.Main) { delay(420) }
                     goIn()
                 } else {
                     success = false
@@ -125,17 +169,10 @@ class CardActivationActivity : ComponentActivity() {
         }
 
         LaunchedEffect(Unit) {
+            shown = true
             while (true) {
                 online = withContext(Dispatchers.IO) { CardLicense.serverReachable() }
-                delay(5000)
-            }
-        }
-
-        // 「记住卡密」开着时，进来先静默试一把，成功就直接进主界面
-        LaunchedEffect(Unit) {
-            if (autoTry && !activated && card.isNotBlank()) {
-                message = "正在用记住的卡密自动激活…"
-                submit(card, silent = true)
+                delay(4000)
             }
         }
 
@@ -148,14 +185,14 @@ class CardActivationActivity : ComponentActivity() {
                     ),
                 ),
         ) {
-            // 顶部金色光晕
+            // 呼吸光晕
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(420.dp)
+                    .height(460.dp)
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(gold.copy(alpha = 0.16f), Color.Transparent),
+                            colors = listOf(gold.copy(alpha = glow), Color.Transparent),
                             radius = 900f,
                         ),
                     ),
@@ -194,11 +231,12 @@ class CardActivationActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 徽标
+                    // 呼吸徽标
                     Box(
                         modifier = Modifier
+                            .scale(ringScale)
                             .size(116.dp)
-                            .border(1.dp, gold.copy(alpha = 0.30f), CircleShape)
+                            .border(1.dp, gold.copy(alpha = 0.22f + glow), CircleShape)
                             .padding(9.dp)
                             .border(1.dp, gold.copy(alpha = 0.55f), CircleShape)
                             .padding(7.dp),
@@ -222,186 +260,165 @@ class CardActivationActivity : ComponentActivity() {
                         text = "一机一码 · 联网校验 · 独立守护",
                         color = dim,
                         fontSize = 12.sp,
-                        letterSpacing = 0.5.sp,
                     )
                     Spacer(Modifier.height(26.dp))
 
-                    // 卡密面板
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(panel)
-                            .border(1.dp, gold.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-                            .padding(20.dp),
+                    AnimatedVisibility(
+                        visible = shown,
+                        enter = fadeIn(tween(520)) + slideInVertically(tween(520)) { it / 7 },
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "LICENSE KEY",
-                                color = gold.copy(alpha = 0.75f),
-                                fontSize = 10.sp,
-                                letterSpacing = 3.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = if (activated) "已激活" else "未激活",
-                                color = if (activated) Color(0xFF7ED9A2) else goldDeep,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = card,
-                            onValueChange = { card = it },
-                            placeholder = { Text("请输入卡密", color = Color(0xFF5E5A4E)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = gold,
-                                unfocusedBorderColor = Color(0xFF2C2820),
-                                focusedTextColor = Color(0xFFF5EFE2),
-                                unfocusedTextColor = Color(0xFFEFE8D8),
-                                cursorColor = gold,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = "记住卡密",
-                                    color = Color(0xFFEFE8D8),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = "下次自动进入，重装后也不用再输",
-                                    color = dim,
-                                    fontSize = 11.sp,
-                                )
-                            }
-                            Switch(
-                                checked = remember,
-                                onCheckedChange = {
-                                    remember = it
-                                    CardLicense.setRemember(context, it)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFF14100A),
-                                    checkedTrackColor = gold,
-                                    uncheckedThumbColor = Color(0xFF6B6658),
-                                    uncheckedTrackColor = Color(0xFF23201A),
-                                    uncheckedBorderColor = Color(0xFF33302A),
-                                ),
-                            )
-                        }
-
-                        Spacer(Modifier.height(18.dp))
-                        val canSubmit = !loading && card.isNotBlank()
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.horizontalGradient(listOf(Color(0xFFF1D79A), goldDeep)),
-                                )
-                                .alpha(if (canSubmit) 1f else 0.5f)
-                                .clickable(enabled = canSubmit) { submit(card) },
-                            contentAlignment = Alignment.Center,
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(panel)
+                                .border(1.dp, gold.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+                                .padding(20.dp),
                         ) {
-                            Text(
-                                text = when {
-                                    loading -> "校验中…"
-                                    activated -> "重新激活并进入"
-                                    else -> "激活并进入"
-                                },
-                                color = Color(0xFF14100A),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                            )
-                        }
-
-                        if (message.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "LICENSE KEY",
+                                    color = gold.copy(alpha = 0.75f),
+                                    fontSize = 10.sp,
+                                    letterSpacing = 3.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "每次进入均需验证",
+                                    color = goldDeep,
+                                    fontSize = 10.sp,
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = message,
-                                color = if (success) Color(0xFF7ED9A2) else Color(0xFFF08C86),
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Center,
+
+                            OutlinedTextField(
+                                value = card,
+                                onValueChange = { card = it },
+                                placeholder = { Text("请输入卡密", color = Color(0xFF5E5A4E)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = gold,
+                                    unfocusedBorderColor = Color(0xFF2C2820),
+                                    focusedTextColor = Color(0xFFF5EFE2),
+                                    unfocusedTextColor = Color(0xFFEFE8D8),
+                                    cursorColor = gold,
+                                ),
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                        }
-                        if (activated) {
-                            Spacer(Modifier.height(10.dp))
+
+                            Spacer(Modifier.height(18.dp))
+                            val canSubmit = !loading && card.isNotBlank()
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    .clickable { goIn() },
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFF5DEA9), gold, goldDeep),
+                                        ),
+                                    )
+                                    .alpha(if (canSubmit) 1f else 0.5f)
+                                    .clickable(enabled = canSubmit) { submit() },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("直接进入", color = gold, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                // 流光
+                                if (canSubmit) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color.Transparent,
+                                                        Color.White.copy(alpha = 0.42f),
+                                                        Color.Transparent,
+                                                    ),
+                                                    start = androidx.compose.ui.geometry.Offset(
+                                                        sheen * 1100f - 400f,
+                                                        0f,
+                                                    ),
+                                                    end = androidx.compose.ui.geometry.Offset(
+                                                        sheen * 1100f - 120f,
+                                                        0f,
+                                                    ),
+                                                ),
+                                            ),
+                                    )
+                                }
+                                Text(
+                                    text = if (loading) "校验中…" else "验证并进入",
+                                    color = Color(0xFF14100A),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                )
+                            }
+
+                            if (message.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = message,
+                                    color = if (success) Color(0xFF7ED9A2) else Color(0xFFF08C86),
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
                         }
                     }
                 }
 
-                // 底部状态
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val dotColor = when (online) {
-                        true -> Color(0xFF6FD39A)
-                        false -> Color(0xFFF08C86)
-                        null -> Color(0xFF8B9089)
-                    }
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = when (online) {
-                            true -> "服务在线"
-                            false -> "未连接到服务器"
-                            null -> "正在连接…"
-                        },
-                        color = Color(0xFF9C9788),
-                        fontSize = 11.sp,
-                    )
+                // 服务器状态：绿点=已连接/服务运行中，红点=未连接/服务未运行
+                val dotColor = when (online) {
+                    true -> Color(0xFF57D98A)
+                    false -> Color(0xFFF0564B)
+                    null -> Color(0xFF8B9089)
                 }
-                Spacer(Modifier.height(10.dp))
+                val statusText = when (online) {
+                    true -> "已连接服务器 · 服务运行中"
+                    false -> "未连接服务器 · 服务未运行"
+                    null -> "正在连接服务器…"
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(Color(0xFF0C0C0E))
-                        .border(1.dp, Color(0xFF1E1C17), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .border(
+                            1.dp,
+                            if (online == true) {
+                                Color(0xFF2E6E4A)
+                            } else if (online == false) {
+                                Color(0xFF6E2E2E)
+                            } else {
+                                Color(0xFF26241E)
+                            },
+                            RoundedCornerShape(999.dp),
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Text(
-                        text = "设备 $deviceId",
-                        color = Color(0xFF7C7768),
-                        fontSize = 10.sp,
-                        letterSpacing = 0.6.sp,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .alpha(if (online == true) pulse else 1f)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = statusText, color = Color(0xFFB8B3A4), fontSize = 11.sp)
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
+
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "卡密一机一码 · 换机请联系作者解绑",
+                    text = "设备 $deviceId · 卡密一机一码，换机联系作者解绑",
                     color = Color(0xFF5F5B4F),
                     fontSize = 10.sp,
                     textAlign = TextAlign.Center,
@@ -409,13 +426,5 @@ class CardActivationActivity : ComponentActivity() {
                 )
             }
         }
-    }
-
-    @Suppress("unused")
-    private fun formatExpiry(expiresAt: Long): String {
-        if (expiresAt <= 0L) return "永久"
-        return runCatching {
-            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(expiresAt))
-        }.getOrDefault("-")
     }
 }
