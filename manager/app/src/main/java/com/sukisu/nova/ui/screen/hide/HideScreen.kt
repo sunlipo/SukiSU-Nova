@@ -1,9 +1,6 @@
 package com.sukisu.nova.ui.screen.hide
 
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,8 +24,8 @@ import kotlinx.coroutines.withContext
 /**
  * 管理器「隐身」面板。
  *
- * 现在的实现是：把自身 APK 备份到「下载」目录，然后**真的卸载自己**（保留数据）。
- * 恢复不需要 root —— 点备份的 APK 覆盖安装即可。
+ * 备份 APK → 起 root 守候进程 → 卸载管理器；之后在联系人里出现「触发名字」时，
+ * 守候进程会静默装回管理器并拉起界面。
  */
 @Composable
 fun HideScreen() {
@@ -36,12 +33,15 @@ fun HideScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var state by remember { mutableStateOf(HideUiState()) }
+    var state by remember {
+        mutableStateOf(HideUiState(trigger = HideKit.triggerName(context)))
+    }
 
     val idleText = stringResource(R.string.hide_log_idle)
     val preparingText = stringResource(R.string.hide_msg_preparing)
     val hidingText = stringResource(R.string.hide_msg_hiding)
     val needLicenseText = stringResource(R.string.hide_msg_need_license)
+    val triggerSavedText = stringResource(R.string.hide_msg_trigger_saved)
 
     fun refresh() {
         scope.launch {
@@ -50,8 +50,8 @@ fun HideScreen() {
                 loading = false,
                 activated = CardLicense.isActivated(context),
                 backupReady = backup.ready,
-                backupPath = HideKit.BACKUP_USER,
                 backupMb = backup.bytes / 1024 / 1024,
+                watchRunning = backup.raw.contains("running=yes"),
             )
         }
     }
@@ -80,6 +80,27 @@ fun HideScreen() {
         }
     }
 
+    fun saveTrigger() {
+        if (state.busy) return
+        scope.launch {
+            state = state.copy(busy = true)
+            val r = runCatching {
+                withContext(Dispatchers.IO) { HideKit.saveTriggerName(context, state.trigger) }
+            }.getOrElse { HideKit.CmdResult(-1, it.message ?: "unknown") }
+            val backup = withContext(Dispatchers.IO) { HideKit.backup() }
+            state = state.copy(
+                busy = false,
+                backupReady = backup.ready,
+                log = r.output.ifBlank { triggerSavedText },
+            )
+            Toast.makeText(
+                context,
+                r.output.ifBlank { triggerSavedText },
+                if (r.code == 0) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     fun hideNow() {
         if (state.busy) return
         scope.launch {
@@ -103,10 +124,7 @@ fun HideScreen() {
         AlertDialog.Builder(context)
             .setTitle(R.string.hide_confirm_title)
             .setMessage(
-                context.getString(
-                    R.string.hide_confirm_message,
-                    HideKit.BACKUP_USER,
-                ),
+                context.getString(R.string.hide_confirm_message, HideKit.triggerName(context)),
             )
             .setNegativeButton(R.string.hide_confirm_cancel, null)
             .setPositiveButton(R.string.hide_confirm_ok) { _, _ -> hideNow() }
@@ -124,21 +142,20 @@ fun HideScreen() {
         }
     }
 
-    fun copyPath() {
-        runCatching {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("path", HideKit.BACKUP_USER))
-            Toast.makeText(context, HideKit.BACKUP_USER, Toast.LENGTH_SHORT).show()
-        }
-    }
-
     val actions = HideActions(
         onBack = { navigator.pop() },
         onRefresh = { if (!state.busy) refresh() },
+        onTriggerChange = { value ->
+            state = state.copy(
+                trigger = value.filter {
+                    it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_'
+                }.take(24),
+            )
+        },
+        onSaveTrigger = { saveTrigger() },
         onPrepare = { prepare() },
         onHide = { confirmHide() },
         onDiagnose = { diagnose() },
-        onCopyPath = { copyPath() },
     )
 
     when (LocalUiMode.current) {
@@ -152,16 +169,18 @@ internal data class HideUiState(
     val busy: Boolean = false,
     val activated: Boolean = false,
     val backupReady: Boolean? = null,
-    val backupPath: String = HideKit.BACKUP_USER,
     val backupMb: Long = 0L,
+    val watchRunning: Boolean? = null,
+    val trigger: String = HideKit.DEFAULT_TRIGGER,
     val log: String = "",
 )
 
 internal data class HideActions(
     val onBack: () -> Unit,
     val onRefresh: () -> Unit,
+    val onTriggerChange: (String) -> Unit,
+    val onSaveTrigger: () -> Unit,
     val onPrepare: () -> Unit,
     val onHide: () -> Unit,
     val onDiagnose: () -> Unit,
-    val onCopyPath: () -> Unit,
 )

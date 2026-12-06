@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -104,7 +105,7 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
             if (s.busy || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             HideStatusCardMiuix(s)
-            HideRestoreCardMiuix(s, a)
+            HideTriggerCardMiuix(s, a)
             HideActionCardMiuix(s, a)
             HideLogCardMiuix(s)
 
@@ -171,25 +172,26 @@ private fun HideStatusCardMiuix(s: HideUiState) {
 }
 
 @Composable
-private fun HideRestoreCardMiuix(s: HideUiState, a: HideActions) {
-    HideSectionMiuix(R.string.hide_section_restore) {
+private fun HideTriggerCardMiuix(s: HideUiState, a: HideActions) {
+    HideSectionMiuix(R.string.hide_section_trigger) {
+        TextField(
+            value = s.trigger,
+            onValueChange = a.onTriggerChange,
+            label = stringResource(R.string.hide_trigger_label),
+            useLabelAsPlaceholder = true,
+            singleLine = true,
+            enabled = !s.busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
-            text = stringResource(R.string.hide_restore_desc),
+            text = stringResource(R.string.hide_trigger_desc),
             style = textStyles.footnote1,
             color = colorScheme.onSurfaceVariantSummary,
         )
-        SelectionContainer {
-            Text(
-                text = s.backupPath,
-                style = textStyles.footnote2,
-                fontFamily = FontFamily.Monospace,
-                color = colorScheme.onSurface,
-            )
-        }
         TextButton(
-            text = stringResource(R.string.hide_action_copy_path),
-            onClick = a.onCopyPath,
-            enabled = !s.busy,
+            text = stringResource(R.string.hide_action_save_trigger),
+            onClick = a.onSaveTrigger,
+            enabled = !s.busy && s.trigger.length >= 2,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp),

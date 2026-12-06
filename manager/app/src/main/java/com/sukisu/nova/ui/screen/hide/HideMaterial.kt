@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,7 +61,7 @@ internal fun HideMaterial(s: HideUiState, a: HideActions) {
             if (s.busy || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             HideStatusSection(s)
-            HideRestoreSection(s, a)
+            HideTriggerSection(s, a)
             HideActionSection(s, a)
             HideLogSection(s)
 
@@ -151,29 +152,30 @@ private fun HideInfoRow(
 }
 
 @Composable
-private fun HideRestoreSection(s: HideUiState, a: HideActions) {
-    HideSection(R.string.hide_section_restore) {
+private fun HideTriggerSection(s: HideUiState, a: HideActions) {
+    HideSection(R.string.hide_section_trigger) {
+        OutlinedTextField(
+            value = s.trigger,
+            onValueChange = a.onTriggerChange,
+            label = { Text(stringResource(R.string.hide_trigger_label)) },
+            singleLine = true,
+            enabled = !s.busy,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
-            text = stringResource(R.string.hide_restore_desc),
+            text = stringResource(R.string.hide_trigger_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SelectionContainer {
-            Text(
-                text = s.backupPath,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
         TextButton(
-            onClick = a.onCopyPath,
-            enabled = !s.busy,
+            onClick = a.onSaveTrigger,
+            enabled = !s.busy && s.trigger.length >= 2,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp),
         ) {
-            Text(stringResource(R.string.hide_action_copy_path))
+            Text(stringResource(R.string.hide_action_save_trigger))
         }
     }
 }
