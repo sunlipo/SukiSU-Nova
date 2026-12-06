@@ -28,6 +28,7 @@ import com.sukisu.nova.ui.component.miuix.AppScaffold
 import com.sukisu.nova.ui.component.statustag.StatusTag
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
 import com.sukisu.nova.ui.theme.LocalEnableBlur
+import com.sukisu.nova.ui.theme.LocalEnableFloatingBottomBar
 import com.sukisu.nova.ui.util.BlurredBar
 import com.sukisu.nova.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -114,7 +115,7 @@ internal fun HideMiuix(s: HideUiState, a: HideActions) {
                 style = textStyles.footnote1,
                 color = colorScheme.onSurfaceVariantSummary,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (LocalEnableFloatingBottomBar.current) 96.dp else 16.dp))
         }
     }
 }

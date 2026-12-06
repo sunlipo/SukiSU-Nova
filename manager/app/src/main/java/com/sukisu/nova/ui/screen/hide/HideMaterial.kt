@@ -35,6 +35,7 @@ import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.component.material.expressiveTopAppBarColors
 import com.sukisu.nova.ui.component.statustag.StatusTag
 import com.sukisu.nova.ui.theme.backgroundAwareColor
+import com.sukisu.nova.ui.theme.LocalEnableFloatingBottomBar
 
 @Composable
 internal fun HideMaterial(s: HideUiState, a: HideActions) {
@@ -70,7 +71,7 @@ internal fun HideMaterial(s: HideUiState, a: HideActions) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (LocalEnableFloatingBottomBar.current) 96.dp else 16.dp))
         }
     }
 }

@@ -217,7 +217,9 @@ class MainActivity : ComponentActivity() {
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
             val uiMode = uiState.uiMode
-            val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
+            // 这一版强制视频背景，浅色主题压在浅色视频上等于白字白底（实测完全看不清），
+            // 所以固定走深色配色（黑金）。背景图/视频改成深色素材后可以放开这个开关。
+            val darkMode = true
 
             // Pick up launcher wallpaper changes while the "use system wallpaper" option is on.
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -270,7 +272,7 @@ class MainActivity : ComponentActivity() {
                 ((uiMode == UiMode.Miuix && uiState.enableBlur) || progressiveBlurActive)
 
             val themedAppSettings = remember(appSettings, uiState.keyColorOverride) {
-                uiState.keyColorOverride?.let { appSettings.copy(keyColor = it) } ?: appSettings
+                (uiState.keyColorOverride?.let { appSettings.copy(keyColor = it) } ?: appSettings).copy(colorMode = com.sukisu.nova.ui.theme.ColorMode.DARK)
             }
             CompositionLocalProvider(
                 LocalUriHandler provides object : UriHandler {
@@ -284,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 },
                 LocalNavigator provides navigator,
                 LocalDensity provides density,
-                LocalColorMode provides appSettings.colorMode.value,
+                LocalColorMode provides com.sukisu.nova.ui.theme.ColorMode.DARK.value,
                 LocalAppSettings provides themedAppSettings,
                 LocalEnableBlur provides uiState.enableBlur,
                 LocalEnableProgressiveBlur provides uiState.enableProgressiveBlur,
@@ -558,7 +560,7 @@ class MainActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = userScrim.coerceAtLeast(0.35f)))
+                                        .background(Color.Black.copy(alpha = userScrim.coerceAtLeast(0.62f)))
                                 )
                             }
                         }
