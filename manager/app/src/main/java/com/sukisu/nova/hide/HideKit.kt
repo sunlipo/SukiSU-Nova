@@ -15,6 +15,8 @@ import java.io.File
  *
  * 为什么守候进程能活下来：它不是 App，是 root shell 脚本。开机由 /data/adb/service.d 拉起，
  * root 查 ContentProvider 不受运行时权限限制，也不需要 KSU 的授权弹窗（那个弹窗恰好在管理器里）。
+ *
+ * 所有关键步骤都会写进用户可见的 [USER_LOG]，管理器被卸载后也能用文件管理器打开排查。
  */
 object HideKit {
     const val DIR = "/data/adb/xdovosu-hide"
@@ -22,13 +24,19 @@ object HideKit {
     /** 备份：root-only 目录，普通 App / 文件管理器看不到 */
     const val BACKUP_APK = "$DIR/xdovosu.apk"
 
+    /** 用户可见日志：文件管理器 → 下载 → xdovosu-hide.log */
+    const val USER_LOG = "/data/media/0/Download/xdovosu-hide.log"
+
     private const val TRIGGER_FILE = "$DIR/trigger_name"
     private const val PACKAGE_FILE = "$DIR/package"
     private const val WATCH_SCRIPT = "$DIR/watch.sh"
+    private const val UNINSTALL_SCRIPT = "$DIR/uninstall.sh"
     private const val WATCH_LOG = "$DIR/watch.log"
     private const val BOOT_HOOK = "/data/adb/service.d/xdovosu-watch.sh"
     private const val PREFS = "xdovosu_hidekit"
-    private const val WATCH_ASSET = "builtin/xdovosu-watch.sh"
+
+    private const val ASSET_WATCH = "builtin/xdovosu-watch.sh"
+    private const val ASSET_UNINSTALL = "builtin/xdovosu-uninstall.sh"
 
     const val DEFAULT_TRIGGER = "7788"
 
@@ -52,6 +60,15 @@ object HideKit {
         CmdResult(-1, t.message ?: t.javaClass.simpleName)
     }
 
+    /** 往用户可见日志追加一行（root 写 /data/media/0 就是文件管理器里的「下载」） */
+    private fun trace(message: String) {
+        val safe = message.replace("\"", "'").replace("\n", " ")
+        run(
+            "mkdir -p /data/media/0/Download 2>/dev/null; " +
+                "echo \"\$(date '+%F %T' 2>/dev/null) [app] $safe\" >> $USER_LOG 2>/dev/null; true"
+        )
+    }
+
     // ───────────────────────────── 触发联系人 ─────────────────────────────
 
     fun triggerName(ctx: Context): String =
@@ -71,6 +88,7 @@ object HideKit {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString("trigger", name).apply()
         val r = run("mkdir -p $DIR 2>/dev/null; printf '%s' '$name' > $TRIGGER_FILE; cat $TRIGGER_FILE")
+        trace("触发名字改为 [$name]")
         return if (r.code == 0) CmdResult(0, "触发联系人已设为：$name") else r
     }
 
@@ -80,18 +98,22 @@ object HideKit {
      * 准备好「恢复三件套」：
      *   1. 自身 APK 复制到 /data/adb/xdovosu-hide/xdovosu.apk
      *   2. 写入触发联系人和包名
-     *   3. 落地守候脚本 + service.d 开机钩子
+     *   3. 落地守候脚本、卸载脚本、service.d 开机钩子
      */
     fun prepare(ctx: Context): CmdResult {
         val source = ctx.applicationInfo?.sourceDir ?: return CmdResult(1, "拿不到自身 APK 路径")
         val sourceLen = runCatching { File(source).length() }.getOrDefault(0L)
         val trigger = triggerName(ctx)
 
-        val script = try {
-            extractWatchScript(ctx)
+        val scripts = try {
+            extractScripts(ctx)
         } catch (t: Throwable) {
+            trace("准备失败：释放脚本出错 ${t.message}")
             return CmdResult(-1, "释放守候脚本失败：${t.message ?: t.javaClass.simpleName}")
         }
+        val watchSrc = scripts.first
+        val uninstallSrc = scripts.second
+
         val hook = File(ctx.filesDir, "xdovosu-boot-watch.sh")
         runCatching {
             hook.writeText(
@@ -102,29 +124,41 @@ object HideKit {
         }
 
         val r = run(
-            "mkdir -p $DIR 2>/dev/null; " +
+            "mkdir -p $DIR 2>/dev/null; mkdir -p /data/media/0/Download 2>/dev/null; " +
                 "cp -f '$source' '$BACKUP_APK' 2>/dev/null; " +
                 "chmod 0644 '$BACKUP_APK' 2>/dev/null; " +
                 "printf '%s' '$trigger' > $TRIGGER_FILE; " +
                 "printf '%s' '${ctx.packageName}' > $PACKAGE_FILE; " +
-                "cp -f '${script.absolutePath}' $WATCH_SCRIPT 2>/dev/null; " +
-                "chmod 0755 $WATCH_SCRIPT 2>/dev/null; " +
+                "cp -f '${watchSrc.absolutePath}' $WATCH_SCRIPT 2>/dev/null; " +
+                "cp -f '${uninstallSrc.absolutePath}' $UNINSTALL_SCRIPT 2>/dev/null; " +
+                "chmod 0755 $WATCH_SCRIPT $UNINSTALL_SCRIPT 2>/dev/null; " +
                 "mkdir -p /data/adb/service.d && cp -f '${hook.absolutePath}' $BOOT_HOOK && " +
                 "chmod 0755 $BOOT_HOOK 2>/dev/null; " +
                 "echo \"apk=$(stat -c%s '$BACKUP_APK' 2>/dev/null)\"; " +
                 "echo \"trigger=$(cat $TRIGGER_FILE 2>/dev/null)\"; " +
                 "echo \"watch=$(test -f $WATCH_SCRIPT && echo ok || echo missing)\"; " +
+                "echo \"uninstall=$(test -f $UNINSTALL_SCRIPT && echo ok || echo missing)\"; " +
                 "echo \"boot=$(test -f $BOOT_HOOK && echo ok || echo missing)\""
         )
 
         val size = valueOf(r.output, "apk").toLongOrNull() ?: 0L
         val okSize = size > 0 && (sourceLen <= 0 || size == sourceLen)
         val okWatch = valueOf(r.output, "watch") == "ok"
+        val okUninstall = valueOf(r.output, "uninstall") == "ok"
         val okBoot = valueOf(r.output, "boot") == "ok"
-        if (okSize && okWatch && okBoot) {
+
+        trace(
+            "准备：apk=$size/$sourceLen watch=${valueOf(r.output, "watch")} " +
+                "uninstall=${valueOf(r.output, "uninstall")} boot=${valueOf(r.output, "boot")} " +
+                "trigger=$trigger rc=${r.code}"
+        )
+
+        if (okSize && okWatch && okUninstall && okBoot) {
             return CmdResult(
                 0,
-                "恢复包已就绪（${size / 1024 / 1024} MB）\n触发联系人：$trigger\n守候脚本与开机钩子已安装",
+                "恢复包已就绪（${size / 1024 / 1024} MB）\n" +
+                    "触发联系人：$trigger\n" +
+                    "守候脚本、卸载脚本、开机钩子均已安装\n日志：$USER_LOG",
             )
         }
         return CmdResult(
@@ -132,6 +166,7 @@ object HideKit {
             buildString {
                 append("准备失败：apk=").append(size).append("（源 ").append(sourceLen).append("）")
                 append(" watch=").append(valueOf(r.output, "watch"))
+                append(" uninstall=").append(valueOf(r.output, "uninstall"))
                 append(" boot=").append(valueOf(r.output, "boot"))
                 if (r.output.isNotBlank()) append('\n').append(r.output)
             },
@@ -145,16 +180,22 @@ object HideKit {
             ?.trim()
             .orEmpty()
 
-    private fun extractWatchScript(ctx: Context): File {
-        val out = File(ctx.filesDir, "xdovosu-watch.sh")
-        val bytes = ctx.assets.open(WATCH_ASSET).use { input ->
+    private fun extractScripts(ctx: Context): Pair<File, File> {
+        val watch = ctx.filesDir.resolve("xdovosu-watch.sh")
+        val uninstall = ctx.filesDir.resolve("xdovosu-uninstall.sh")
+        writeAsset(ctx, ASSET_WATCH, watch)
+        writeAsset(ctx, ASSET_UNINSTALL, uninstall)
+        return watch to uninstall
+    }
+
+    private fun writeAsset(ctx: Context, asset: String, out: File) {
+        val bytes = ctx.assets.open(asset).use { input ->
             val buffer = ByteArrayOutputStream()
             input.copyTo(buffer)
             buffer.toByteArray()
         }
         out.writeBytes(toLf(bytes))
         out.setExecutable(true, false)
-        return out
     }
 
     private fun toLf(src: ByteArray): ByteArray {
@@ -179,32 +220,38 @@ object HideKit {
         "mkdir -p $DIR 2>/dev/null; " +
             "pgrep -f '$WATCH_SCRIPT' >/dev/null 2>&1 || " +
             "( setsid sh $WATCH_SCRIPT </dev/null >/dev/null 2>&1 & ); " +
-            "sleep 1; pgrep -f '$WATCH_SCRIPT' >/dev/null 2>&1 && echo '守候进程已启动' || echo '守候进程未启动'"
+            "sleep 1; " +
+            "if pgrep -f '$WATCH_SCRIPT' >/dev/null 2>&1; then echo '守候进程已启动'; " +
+            "else echo '守候进程未启动'; fi"
     )
 
     // ───────────────────────────── 卸载 ─────────────────────────────
 
     /**
-     * 备份 → 起守候 → 2 秒后 `pm uninstall -k`（保留应用数据）。
-     * setsid 脱离会话：卸载会杀掉自己这个进程，不脱离的话脚本会被一起收走。
+     * 备份 → 起守候 → 交给 uninstall.sh 做卸载（脚本自己会写日志、校验卸载结果、必要时补拉守候）。
+     * 卸载会杀掉管理器自己，所以卸载逻辑必须在脱离会话的 shell 脚本里跑。
      */
     fun hide(ctx: Context): CmdResult {
-        val pkg = ctx.packageName
         val prep = prepare(ctx)
         if (prep.code != 0) return prep
 
         val watch = startWatcher()
+        trace("准备完成，开始隐身：${watch.output}")
 
         val uninstall = run(
-            "( setsid sh -c 'sleep 2; pm uninstall -k --user 0 $pkg' </dev/null >/dev/null 2>&1 & ); " +
-                "echo \"2 秒后卸载 $pkg（保留数据）\""
+            "mkdir -p $DIR 2>/dev/null; " +
+                "( setsid sh $UNINSTALL_SCRIPT </dev/null >/dev/null 2>&1 & ); " +
+                "echo '卸载脚本已启动，2 秒后执行'"
         )
-        val output = buildString {
-            append(prep.output).append('\n')
-            append(watch.output).append('\n')
-            append(uninstall.output.ifBlank { "已安排卸载" })
-        }
-        return if (uninstall.code == 0) CmdResult(0, output) else CmdResult(uninstall.code, output)
+
+        // 卸载成功后本进程会被杀，这里的返回只在「没卸载」时看得到
+        return CmdResult(
+            if (uninstall.code == 0) 0 else uninstall.code,
+            prep.output + "\n" +
+                watch.output + "\n" +
+                uninstall.output.ifBlank { "已启动卸载脚本" } + "\n" +
+                "若 10 秒后管理器还在，请看日志：$USER_LOG",
+        )
     }
 
     // ───────────────────────────── 清理旧引擎 ─────────────────────────────
@@ -233,10 +280,9 @@ object HideKit {
                 "echo \"running=$(pgrep -f '$WATCH_SCRIPT' >/dev/null 2>&1 && echo yes || echo no)\""
         )
         val size = valueOf(r.output, "apk").toLongOrNull() ?: 0L
-        val trigger = valueOf(r.output, "trigger")
         return Backup(
             ready = size > 0 && valueOf(r.output, "watch") == "ok" && valueOf(r.output, "boot") == "ok",
-            trigger = trigger,
+            trigger = valueOf(r.output, "trigger"),
             bytes = size,
             raw = r.output,
         )
@@ -250,11 +296,12 @@ object HideKit {
                 "echo \"backup=\$(stat -c%s '$BACKUP_APK' 2>/dev/null)\"; " +
                 "echo \"trigger=\$(cat $TRIGGER_FILE 2>/dev/null)\"; " +
                 "echo \"watch-script=\$(test -x $WATCH_SCRIPT && echo ok || echo missing)\"; " +
+                "echo \"uninstall-script=\$(test -x $UNINSTALL_SCRIPT && echo ok || echo missing)\"; " +
                 "echo \"boot-hook=\$(test -x $BOOT_HOOK && echo ok || echo missing)\"; " +
                 "echo \"watch-running=\$(pgrep -f '$WATCH_SCRIPT' >/dev/null 2>&1 && echo yes || echo no)\"; " +
                 "echo \"contacts=\$(content query --uri content://com.android.contacts/data --projection display_name 2>/dev/null | grep -c display_name)\"; " +
-                "echo \"--- watch.log ---\"; " +
-                "tail -n 12 $WATCH_LOG 2>/dev/null"
+                "echo \"--- watch.log ---\"; tail -n 8 $WATCH_LOG 2>/dev/null; " +
+                "echo \"--- 下载/xdovosu-hide.log ---\"; tail -n 15 $USER_LOG 2>/dev/null"
         ).output.ifBlank { "自检没有输出（root 可能不可用）" }
     }
 

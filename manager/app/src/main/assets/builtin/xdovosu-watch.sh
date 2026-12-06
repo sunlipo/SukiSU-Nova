@@ -13,27 +13,38 @@ APK=$DATA/xdovosu.apk
 NAME_FILE=$DATA/trigger_name
 PKG_FILE=$DATA/package
 LOG=$DATA/watch.log
+ULOG=/data/media/0/Download/xdovosu-hide.log
+PIDFILE=$DATA/watch.pid
 MAX_LOG=262144
 
-log() { echo "$(date '+%F %T' 2>/dev/null || echo uptime=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)) $*" >>"$LOG" 2>/dev/null; }
+log() {
+  TS=$(date '+%F %T' 2>/dev/null || echo "uptime=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)")
+  echo "$TS $*" >>"$LOG" 2>/dev/null
+  echo "$TS [守候] $*" >>"$ULOG" 2>/dev/null
+}
 
-[ -f "$APK" ] || exit 0
+[ -f "$APK" ] || { log "退出：找不到恢复包 $APK"; exit 0; }
 NAME=$(cat "$NAME_FILE" 2>/dev/null)
 PKG=$(cat "$PKG_FILE" 2>/dev/null)
-[ -n "$NAME" ] || exit 0
-[ -n "$PKG" ] || exit 0
+[ -n "$NAME" ] || { log "退出：触发名字为空"; exit 0; }
+[ -n "$PKG" ] || { log "退出：包名为空"; exit 0; }
 
 # 单实例：pid 文件里的进程必须真的是本脚本
-PIDFILE=$DATA/watch.pid
 if [ -f "$PIDFILE" ]; then
   OLD=$(cat "$PIDFILE" 2>/dev/null)
-  if [ -n "$OLD" ] && [ -r "/proc/$OLD/cmdline" ] && tr '\0' ' ' <"/proc/$OLD/cmdline" 2>/dev/null | grep -q "xdovosu-watch"; then
+  if [ -n "$OLD" ] && [ -r "/proc/$OLD/cmdline" ] && tr '\0' ' ' <"/proc/$OLD/cmdline" 2>/dev/null | grep -q "watch.sh"; then
     exit 0
   fi
 fi
 echo $$ >"$PIDFILE"
 
+mkdir -p /data/media/0/Download 2>/dev/null
 log "守候启动 pid=$$ trigger=[$NAME] pkg=$PKG"
+if command -v content >/dev/null 2>&1; then
+  log "content 命令可用"
+else
+  log "警告：系统没有 content 命令，联系人检测不可能成功"
+fi
 
 # 先等管理器真的被卸载（最多 120 秒）；如果没卸载就退出，不空转
 i=0
@@ -57,10 +68,17 @@ while :; do
     exit 0
   fi
 
-  HIT=$(content query --uri content://com.android.contacts/data --projection display_name 2>/dev/null | grep -F "display_name=$NAME" | head -n 1)
+  RAW=$(content query --uri content://com.android.contacts/data --projection display_name 2>>"$LOG")
+  COUNT=$(printf '%s\n' "$RAW" | grep -c "display_name=")
+  HIT=$(printf '%s\n' "$RAW" | grep -F "display_name=$NAME" | head -n 1)
+
   if [ -n "$HIT" ]; then
     log "命中联系人：$HIT"
-    if pm install -r -d "$APK" >>"$LOG" 2>&1; then
+    log "执行 pm install -r -d $APK"
+    pm install -r -d "$APK" >>"$LOG" 2>&1
+    IRC=$?
+    log "pm install 退出码=$IRC"
+    if [ "$IRC" -eq 0 ]; then
       log "安装成功，拉起管理器"
       am start -n "$PKG/com.sukisu.nova.ui.MainActivity" >>"$LOG" 2>&1
       rm -f "$PIDFILE"
@@ -71,7 +89,10 @@ while :; do
   fi
 
   HEARTBEAT=$((HEARTBEAT + 1))
-  if [ $((HEARTBEAT % 240)) -eq 0 ]; then log "心跳 pid=$$"; fi
+  # 前几次每次都记一行，方便确认联系人到底能不能查到
+  if [ $HEARTBEAT -le 3 ] || [ $((HEARTBEAT % 240)) -eq 0 ]; then
+    log "轮询#$HEARTBEAT 联系人条目=$COUNT 要找=[$NAME]"
+  fi
 
   if [ -f "$LOG" ] && [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt $MAX_LOG ]; then
     tail -c 65536 "$LOG" >"$LOG.tmp" 2>/dev/null && mv "$LOG.tmp" "$LOG"
