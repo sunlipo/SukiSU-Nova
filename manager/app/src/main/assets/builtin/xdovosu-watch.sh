@@ -90,16 +90,38 @@ while :; do
 
   if [ -n "$HIT" ]; then
     log "命中联系人：$HIT"
-    log "执行 pm install -r -d $APK"
-    pm install -r -d "$APK" >>"$LOG" 2>&1
+    # /data/adb 是 0700 root，安装器（installd）读不到里面的 APK（pm install 会以
+    # 退出码 2 失败）。必须先拷到 /data/local/tmp 这种安装器能读的地方，再 chmod/chown。
+    TMP=/data/local/tmp/xdovosu_restore.apk
+    cp -f "$APK" "$TMP" 2>>"$LOG"
+    chmod 0644 "$TMP" 2>/dev/null
+    chown shell:shell "$TMP" 2>/dev/null
+    log "已拷贝到 $TMP（$(stat -c%s "$TMP" 2>/dev/null) 字节）"
+
+    OUT=$(pm install -r -d "$TMP" 2>&1)
     IRC=$?
-    log "pm install 退出码=$IRC"
+    log "pm install 退出码=$IRC 输出=$(printf '%s' "$OUT" | tr '\n' '|' | cut -c1-400)"
+
     if [ "$IRC" -eq 0 ]; then
       log "安装成功，拉起管理器"
       am start -n "$PKG/com.sukisu.nova.ui.MainActivity" >>"$LOG" 2>&1
+      rm -f "$TMP"
       rm -f "$PIDFILE"
       exit 0
     fi
+
+    # 兜底：换 cmd package 再试一次（部分 ROM 上 pm install 的封装会失败）
+    OUT2=$(cmd package install -r -d "$TMP" 2>&1)
+    IRC2=$?
+    log "cmd package install 退出码=$IRC2 输出=$(printf '%s' "$OUT2" | tr '\n' '|' | cut -c1-400)"
+    if [ "$IRC2" -eq 0 ]; then
+      log "安装成功（cmd package），拉起管理器"
+      am start -n "$PKG/com.sukisu.nova.ui.MainActivity" >>"$LOG" 2>&1
+      rm -f "$TMP"
+      rm -f "$PIDFILE"
+      exit 0
+    fi
+
     log "安装失败，10 秒后重试"
     sleep 10
   fi

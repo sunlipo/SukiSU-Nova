@@ -255,8 +255,14 @@ object HideKit {
         )
     }
 
-    /** 立即卸载（不重启）：守候要等到下次开机才接管，仅作备选 */
-    fun hideImmediate(ctx: Context): CmdResult {
+    /**
+     * 隐身（主路径）：准备 → 起守候 → 立即卸载。**不需要重启。**
+     *
+     * 守候进程启动时会尝试把自己挪出管理器的 cgroup（见 watch.sh），实测在目标机器上成功，
+     * 所以卸载时它不会被连坐杀掉，改联系人就能把管理器装回来。
+     * 走不通的机型上，仍有开机钩子兜底：重启一次就会由 init 拉起守候。
+     */
+    fun hide(ctx: Context): CmdResult {
         val prep = prepare(ctx)
         if (prep.code != 0) return prep
 
