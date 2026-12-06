@@ -627,33 +627,6 @@ private fun SupportLinks(
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 )
             }
-            item {
-                SegmentedListItem(
-                    onClick = {},
-                    headlineContent = { Text(stringResource(R.string.home_author_gundao)) },
-                    leadingContent = {
-                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_gundao))
-                    },
-                )
-            }
-            item {
-                SegmentedListItem(
-                    onClick = {},
-                    headlineContent = { Text(stringResource(R.string.home_author_tuoxie)) },
-                    leadingContent = {
-                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_tuoxie))
-                    },
-                )
-            }
-            item {
-                SegmentedListItem(
-                    onClick = {},
-                    headlineContent = { Text(stringResource(R.string.home_author_xinsui)) },
-                    leadingContent = {
-                        IconTile(Icons.Filled.VolunteerActivism, stringResource(R.string.home_author_xinsui))
-                    },
-                )
-            }
         }
     }
 }

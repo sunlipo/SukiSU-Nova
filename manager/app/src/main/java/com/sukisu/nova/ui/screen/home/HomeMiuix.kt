@@ -611,45 +611,6 @@ private fun SupportLinks(
             },
             onClick = { onOpenUrl(leihhenUrl) },
         )
-        ArrowPreference(
-            title = stringResource(R.string.home_author_gundao),
-            summary = "",
-            startAction = {
-                Icon(
-                    imageVector = Icons.Filled.VolunteerActivism,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
-                    tint = colorScheme.onBackground,
-                )
-            },
-            onClick = {},
-        )
-        ArrowPreference(
-            title = stringResource(R.string.home_author_tuoxie),
-            summary = "",
-            startAction = {
-                Icon(
-                    imageVector = Icons.Filled.VolunteerActivism,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
-                    tint = colorScheme.onBackground,
-                )
-            },
-            onClick = {},
-        )
-        ArrowPreference(
-            title = stringResource(R.string.home_author_xinsui),
-            summary = "",
-            startAction = {
-                Icon(
-                    imageVector = Icons.Filled.VolunteerActivism,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
-                    tint = colorScheme.onBackground,
-                )
-            },
-            onClick = {},
-        )
     }
 }
 
