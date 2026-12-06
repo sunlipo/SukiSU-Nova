@@ -22,7 +22,7 @@ log "备份: $(ls -l "$DATA/xdovosu.apk" 2>/dev/null | tr -s ' ')"
 log "触发名字: [$(cat "$DATA/trigger_name" 2>/dev/null)]"
 
 sleep 2
-log "执行 pm uninstall -k --user 0 $PKG"
+log "即将执行卸载（本脚本可能随卸载一起被系统杀掉，属正常）"
 pm uninstall -k --user 0 "$PKG" >>"$LOG" 2>&1
 RC=$?
 log "pm 退出码=$RC"

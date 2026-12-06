@@ -187,7 +187,7 @@
     <string name="hide_msg_hiding">Uninstalling in 2 seconds…</string>
     <string name="hide_msg_trigger_saved">Trigger contact saved</string>
     <string name="hide_confirm_title">Hide and uninstall?</string>
-    <string name="hide_confirm_message">The manager will be uninstalled in 2 seconds.\n\nTo restore it, rename any contact to \"%1$s\" (or create one). A root watcher will install it back and open it within about 5 seconds.\n\nMake sure Status says the restore package is ready.</string>
+    <string name="hide_confirm_message">The manager will be uninstalled in 2 seconds.\n\nSystem uninstall kills every process the manager started — including the watcher. So reboot once afterwards; the boot hook then takes over the watcher.\n\nAfter the reboot, renaming a contact to \"%1$s\" installs it back within about 5 seconds. Do NOT use a name that already exists in your contacts, or it will come back immediately after the reboot.</string>
     <string name="hide_confirm_ok">Uninstall</string>
     <string name="hide_confirm_cancel">Cancel</string>
     <string name="tamper_title">Unofficial build</string>

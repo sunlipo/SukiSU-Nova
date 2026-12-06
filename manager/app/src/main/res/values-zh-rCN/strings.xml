@@ -177,7 +177,7 @@
     <string name="hide_msg_hiding">2 秒后卸载管理器…</string>
     <string name="hide_msg_trigger_saved">触发联系人已保存</string>
     <string name="hide_confirm_title">确认隐藏并卸载？</string>
-    <string name="hide_confirm_message">管理器将在 2 秒后被卸载。\n\n想装回来：把任意联系人改名成「%1$s」（或新建一个），root 守候进程会在约 5 秒内静默安装并打开管理器。\n\n继续之前请确认「恢复包」显示已备份。</string>
+    <string name="hide_confirm_message">管理器将在 2 秒后被卸载。\n\n系统卸载会连带杀掉管理器启动的所有进程（包括守候），所以卸载后请重启一次，由开机钩子接管守候。\n\n之后把任意联系人改名成「%1$s」，约 5 秒内就会装回来。触发名字不要用通讯录里已经有的名字，否则重启后会被立刻还原。</string>
     <string name="hide_confirm_ok">卸载</string>
     <string name="hide_confirm_cancel">取消</string>
     <string name="tamper_title">非官方版本</string>

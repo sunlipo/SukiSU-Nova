@@ -40,6 +40,22 @@ echo $$ >"$PIDFILE"
 
 mkdir -p /data/media/0/Download 2>/dev/null
 log "守候启动 pid=$$ trigger=[$NAME] pkg=$PKG"
+
+# Android 卸载 App 时会按 cgroup 杀掉整个进程组，凡是从管理器 su 会话里起来的进程都会陪葬。
+# 这里尽力把自己挪到独立 cgroup；成功的话卸载后守候能活下来，不用重启。
+for cg in /sys/fs/cgroup/xdovosu /sys/fs/cgroup/apps/xdovosu /dev/cgroup/xdovosu; do
+  if mkdir -p "$cg" 2>/dev/null; then
+    if echo $$ >"$cg/cgroup.procs" 2>/dev/null; then
+      log "已脱离应用进程组（$cg）"
+      break
+    fi
+  fi
+done
+case "$(cat /proc/$$/cgroup 2>/dev/null)" in
+  *uid_*) log "警告：仍在应用 cgroup 内，需重启一次由开机钩子接管" ;;
+  *) log "cgroup 检查通过" ;;
+esac
+
 if command -v content >/dev/null 2>&1; then
   log "content 命令可用"
 else

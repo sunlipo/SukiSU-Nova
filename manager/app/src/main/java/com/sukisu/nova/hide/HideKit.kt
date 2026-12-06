@@ -119,7 +119,8 @@ object HideKit {
             hook.writeText(
                 "#!/system/bin/sh\n" +
                     "[ -f $WATCH_SCRIPT ] || exit 0\n" +
-                    "( setsid sh $WATCH_SCRIPT </dev/null >/dev/null 2>&1 & )\n"
+                    "echo \"\$(date '+%F %T' 2>/dev/null) [开机] 守候接管\" >> $USER_LOG 2>/dev/null\n" +
+                    "( setsid sh $WATCH_SCRIPT </dev/null >>$WATCH_LOG 2>&1 & )\n"
             )
         }
 
