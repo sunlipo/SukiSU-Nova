@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.sukisu.nova.license.LicensePanel
 import com.sukisu.nova.ui.component.Storefront
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -125,6 +126,7 @@ fun HomePagerMaterial(
                 state = state,
                 actions = actions,
             )
+            LicensePanel()
             if (state.showVersionMismatchWarning) {
                 WarningCard(
                     customText(CustomTextKey.HOME_WARN_VERSION_SPOOF),

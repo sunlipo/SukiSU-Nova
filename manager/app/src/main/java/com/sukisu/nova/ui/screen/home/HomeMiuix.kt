@@ -56,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sukisu.nova.license.LicensePanel
 import com.sukisu.nova.KernelVersion
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
@@ -145,6 +146,7 @@ fun HomePagerMiuix(
                             state = state,
                             actions = actions,
                         )
+                        LicensePanel()
                 if (state.showVersionMismatchWarning) {
                     WarningCard(
                         customText(CustomTextKey.HOME_WARN_VERSION_SPOOF),

@@ -161,6 +161,8 @@ object CardLicense {
 
     fun activatedCard(ctx: Context): String = prefs(ctx).getString("card", "").orEmpty()
 
+    fun savedExpiresAt(ctx: Context): Long = prefs(ctx).getLong("expires_at", 0L)
+
     fun clear(ctx: Context) {
         prefs(ctx).edit().clear().apply()
     }

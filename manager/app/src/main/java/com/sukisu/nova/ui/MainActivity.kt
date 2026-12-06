@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        // 自更新：每次进程只查一次，有新版才弹窗
+        com.sukisu.nova.update.Updater.check(this)
+
         if (ThemeTrialManager.isActive(this)) {
             ViewModelProvider(this)[SettingsViewModel::class.java]
                 .restoreThemeTrial(this, taskId)
