@@ -295,7 +295,9 @@ class MainActivity : ComponentActivity() {
                 // 强制内置视频背景：用非空哨兵值让各页面容器透明，视频才能透出
                 LocalBackgroundImagePath provides "xdovo://video",
                 LocalAppBackgroundBackdrop provides appBackgroundBackdrop.takeIf { captureAppBackground },
-                LocalCardBackgroundAlpha provides (uiState.cardBackgroundAlphaPercent / 100f),
+                // 视频背景本身很花，卡片再透就会和背景糊在一起、字看不清：
+                // 给不透明度一个 0.82 的下限（用户设得更高则尊重用户设置）。
+                LocalCardBackgroundAlpha provides maxOf(uiState.cardBackgroundAlphaPercent / 100f, 0.82f),
                 LocalUiMode provides uiMode,
                 LocalCustomTexts provides uiState.customTexts,
             ) {
@@ -549,6 +551,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 com.sukisu.nova.ui.component.VideoBackground(Modifier.fillMaxSize())
+                                // 视频是满屏动的，没有遮罩时文字和半透明卡片会糊成一片。
+                                // 至少压 35% 黑；用户把遮罩调得更重就跟随用户。
+                                val videoScrimPercent = uiState.customBackgroundScrimPercent
+                                val userScrim = if (videoScrimPercent < 0) -videoScrimPercent / 100f else 0f
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = userScrim.coerceAtLeast(0.35f)))
+                                )
                             }
                         }
 

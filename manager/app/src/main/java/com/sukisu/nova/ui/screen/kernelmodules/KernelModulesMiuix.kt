@@ -172,7 +172,7 @@ fun KernelModulesMiuix(
                         .scrollEndHaptic()
                         .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 16.dp),
                     contentPadding = padding,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     overscrollEffect = null,
